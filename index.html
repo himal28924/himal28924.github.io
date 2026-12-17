@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Himal Sharma – Software Developer</title>
+<meta name="description" content="Himal Sharma, software developer in Denmark. Backend software in C#/.NET and Azure that has to work: secure APIs, device integrations and the tests that prove them.">
+<meta property="og:title" content="Himal Sharma – Software Developer">
+<meta property="og:description" content="Backend software that has to work: secure APIs, device integrations and the tests that prove them.">
+<meta property="og:image" content="photo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Karla:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1f26; --muted: #5a6370; --line: #e3e6ea; --bg: #f7f8fa; --card: #fff;
+    --navy: #1c2530; --accent: #2f7d6d; --accent-soft: #e4f1ee; --warn: #b4532a; --warn-soft: #fbece5;
+    --mono: 'JetBrains Mono', Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: 'Karla', 'Segoe UI', sans-serif; color: var(--ink); background: var(--bg); line-height: 1.6; font-size: 17px; }
+  a { color: inherit; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 24px; }
+
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(28,37,48,.94); backdrop-filter: blur(8px); }
+  nav .wrap { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  nav .brand { color: #fff; font-weight: 700; text-decoration: none; }
+  nav ul { list-style: none; display: flex; gap: 22px; margin: 0; padding: 0; }
+  nav ul a { color: #c9d1db; text-decoration: none; font-size: 15px; }
+  nav ul a:hover { color: #fff; }
+
+  .hero { position: relative; color: #fff; background: var(--navy); overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -12px; background: url("header-bg.jpg") center/cover; filter: blur(6px); opacity: .45; }
+  .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10,16,24,.88), rgba(10,16,24,.55)); }
+  .hero .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: center; padding-top: 80px; padding-bottom: 80px; }
+  .hero .hello { font-family: var(--mono); font-size: 14px; color: #8fd3c3; margin: 0 0 14px; }
+  .hero h1 { font-size: 44px; line-height: 1.15; margin: 0 0 18px; max-width: 640px; }
+  .hero p.lead { font-size: 19px; max-width: 580px; margin: 0 0 30px; color: #dde3ea; }
+  .photo { width: 180px; height: 180px; border-radius: 50%; border: 4px solid rgba(255,255,255,.85); object-fit: cover; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 11px 20px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 16px; }
+  .btn.primary { background: #fff; color: var(--navy); }
+  .btn.ghost { border: 1.5px solid rgba(255,255,255,.6); color: #fff; }
+  .btn:hover { opacity: .88; }
+
+  section { padding: 72px 0 8px; }
+  .kicker { font-family: var(--mono); font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; margin: 0 0 6px; }
+  h2 { font-size: 32px; margin: 0 0 8px; line-height: 1.2; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 700px; }
+
+  /* Case studies */
+  .case { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 34px; margin-bottom: 24px; }
+  .case .num { font-family: var(--mono); color: var(--muted); font-size: 13px; }
+  .case h3 { font-size: 24px; margin: 4px 0 6px; line-height: 1.25; }
+  .case .stack { font-family: var(--mono); font-size: 12.5px; color: var(--accent); margin: 0 0 16px; }
+  .case dl { margin: 0; }
+  .case dt { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-top: 12px; }
+  .case dd { margin: 2px 0 0; }
+  .case .result { display: inline-block; margin-top: 16px; background: var(--accent-soft); color: #1d5b4e; font-weight: 600; padding: 6px 12px; border-radius: 8px; }
+  .viz { background: var(--navy); border-radius: 12px; padding: 22px; color: #dde3ea; font-family: var(--mono); font-size: 13px; }
+  .viz svg { width: 100%; height: auto; display: block; }
+  .viz .cap { margin-top: 10px; color: #8a96a5; font-size: 12px; }
+  .case.flip .viz { order: -1; }
+
+  /* Principles */
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .principle { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  .principle h3 { margin: 0 0 8px; font-size: 19px; }
+  .principle p { margin: 0; color: #333b45; }
+  .principle .ico { font-family: var(--mono); color: var(--accent); font-size: 13px; margin-bottom: 10px; }
+
+  .toolbox { font-size: 16px; color: #333b45; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px 26px; }
+  .toolbox p { margin: 6px 0; }
+  .toolbox b { display: inline-block; min-width: 150px; color: var(--ink); }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .repo { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px; transition: border-color .15s, transform .15s; }
+  .repo:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .repo h3 { margin: 0 0 2px; font-size: 18px; }
+  .repo .lang { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
+  .repo p { margin: 0; }
+
+  .timeline { list-style: none; margin: 0; padding: 0; }
+  .timeline li { display: grid; grid-template-columns: 170px 1fr; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .timeline .when { color: var(--muted); }
+  .timeline b { display: block; }
+
+  .contact { text-align: center; padding: 80px 0 84px; }
+  .contact .sub { margin: 0 auto 28px; }
+  .contact .btns { justify-content: center; }
+  .contact .btn.primary { background: var(--navy); color: #fff; }
+  .contact .btn.ghost { border-color: var(--navy); color: var(--navy); }
+  footer { text-align: center; color: var(--muted); font-size: 14px; padding: 0 0 32px; }
+
+  @media (max-width: 800px) {
+    body { font-size: 16px; }
+    nav ul { display: none; }
+    .hero .wrap { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 52px; }
+    .hero .wrap > img { order: -1; width: 120px; height: 120px; }
+    .hero h1 { font-size: 32px; }
+    .case { grid-template-columns: 1fr; padding: 24px; gap: 22px; }
+    .case.flip .viz { order: 0; }
+    .principles, .grid { grid-template-columns: 1fr; }
+    .timeline li { grid-template-columns: 1fr; gap: 2px; }
+    .toolbox b { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">Himal Sharma</a>
+    <ul>
+      <li><a href="#work">Work</a></li>
+      <li><a href="#how">How I work</a></li>
+      <li><a href="#code">Code</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <p class="hello">// Himal Sharma · Software Developer · Denmark</p>
+      <h1>I build backend software that has to work.</h1>
+      <p class="lead">Secure APIs, services that talk to hardware, safe deployments, and the tests that prove it all works. I've spent two years doing this in C#/.NET and Azure for medical devices, where a bug can reach a patient. I bring that same care to any product.</p>
+      <div class="btns">
+        <a class="btn primary" href="#work">See what I've solved</a>
+        <a class="btn ghost" href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a>
+        <a class="btn ghost" href="https://github.com/himal28924">GitHub</a>
+      </div>
+    </div>
+    <img class="photo" src="photo.jpg" alt="Photo of Himal Sharma">
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section id="work">
+    <p class="kicker">Selected work</p>
+    <h2>Problems I've solved</h2>
+    <p class="sub">From my work at MagVenture, which makes magnetic stimulation devices for clinics and research. The code is closed source, so here is the problem, what I did and how it turned out.</p>
+
+    <!-- 1: latency -->
+    <article class="case">
+      <div>
+        <span class="num">01 · Performance</span>
+        <h3>A two-second call that should take milliseconds</h3>
+        <p class="stack">C# · .NET · TCP sockets · Windows</p>
+        <dl>
+          <dt>Problem</dt>
+          <dd>A diagnostic call from our software to a research device took about 2 seconds, far longer than it should.</dd>
+          <dt>What I did</dt>
+          <dd>Followed it down to the network layer and found Windows holding back TCP acknowledgements (delayed ACK). I wrote a custom socket setup in .NET that makes Windows acknowledge every packet immediately.</dd>
+        </dl>
+        <span class="result">About 2 s → 40 ms</span>
+      </div>
+      <div class="viz" aria-hidden="true">
+        <svg viewBox="0 0 320 170">
+          <text x="0" y="14" fill="#8a96a5" font-size="11">before</text>
+          <rect x="60" y="4" width="250" height="14" rx="3" fill="#b4532a"/>
+          <text x="66" y="15" fill="#fff" font-size="10">≈ 2000 ms · waiting on ACKs</text>
+          <text x="0" y="48" fill="#8a96a5" font-size="11">after</text>
+          <rect x="60" y="38" width="6" height="14" rx="2" fill="#8fd3c3"/>
+          <text x="74" y="49" fill="#8fd3c3" font-size="10">≈ 40 ms</text>
+          <line x1="0" y1="72" x2="320" y2="72" stroke="#33404f"/>
+          <text x="0" y="96" fill="#dde3ea" font-size="10.5">var handler = new SocketsHttpHandler {</text>
+          <text x="0" y="114" fill="#dde3ea" font-size="10.5">  ConnectCallback = async (ctx, ct) =&gt; {</text>
+          <text x="0" y="132" fill="#8fd3c3" font-size="10.5">    // ACK every packet, no waiting</text>
+          <text x="0" y="150" fill="#dde3ea" font-size="10.5">    ...</text>
+        </svg>
+        <div class="cap"><a href="https://github.com/himal28924/Windows_delayed_ack_workaround" style="color:#8fd3c3">Workaround on GitHub</a></div>
+      </div>
+    </article>
+
+    <!-- 2: updates -->
+    <article class="case flip">
+      <div>
+        <span class="num">02 · Reliability &amp; security</span>
+        <h3>Updating a clinical device without breaking it</h3>
+        <p class="stack">.NET Windows service · code signing</p>
+        <dl>
+          <dt>Problem</dt>
+          <dd>A device in a clinic needs software updates from a USB stick. A bad or tampered update, or a power cut halfway through, must never leave it broken.</dd>
+          <dt>What I did</dt>
+          <dd>Designed and built the update service. It checks the signature before touching anything, prepares and applies each component separately, and saves its progress so it picks up correctly after a restart. I also tested Windows IoT and Linux on the real hardware and recommended Windows IoT.</dd>
+        </dl>
+        <span class="result">Management adopted the recommendation</span>
+      </div>
+      <div class="viz" aria-hidden="true">
+        <svg viewBox="0 0 320 200">
+          <g font-size="11" fill="#dde3ea">
+            <rect x="0" y="0" width="320" height="30" rx="6" fill="#26323f"/><text x="12" y="19">1  USB package found</text>
+            <rect x="0" y="40" width="320" height="30" rx="6" fill="#26323f"/><text x="12" y="59">2  Verify signature</text><text x="250" y="59" fill="#b4532a">✗ → reject</text>
+            <rect x="0" y="80" width="320" height="30" rx="6" fill="#26323f"/><text x="12" y="99">3  Prepare each component</text>
+            <rect x="0" y="120" width="320" height="30" rx="6" fill="#26323f"/><text x="12" y="139">4  Apply each component</text>
+            <rect x="0" y="160" width="320" height="30" rx="6" fill="#2f7d6d"/><text x="12" y="179" fill="#fff">State saved at every step → safe restart</text>
+          </g>
+        </svg>
+      </div>
+    </article>
+
+    <!-- 3: deployments -->
+    <article class="case">
+      <div>
+        <span class="num">03 · Cloud &amp; product</span>
+        <h3>Deployments that can't take a live clinic down</h3>
+        <p class="stack">.NET · Blazor · MySQL · Azure App Service · Bitbucket Pipelines</p>
+        <dl>
+          <dt>Problem</dt>
+          <dd>Every clinic site in our management platform deploys to Azure on its own. A wrong setting change on a live site, or failed deploys being retried blindly, could disrupt a site that clinics depend on.</dd>
+          <dt>What I did</dt>
+          <dd>I was the main developer of the platform. With the product owner I made deployments safer: settings lock once a site is live, status is shown in plain language, and bulk redeploys need approval from an authorised user instead of retrying automatically. Every change is checked by tests that run from the API down to a real database in Docker.</dd>
+        </dl>
+        <span class="result">Safer releases, checked before they ship</span>
+      </div>
+      <div class="viz" aria-hidden="true">
+        <svg viewBox="0 0 320 170">
+          <g font-size="11" fill="#dde3ea">
+            <text x="0" y="14" fill="#8a96a5">clinic sites</text>
+            <rect x="0" y="24" width="96" height="28" rx="6" fill="#26323f"/><text x="10" y="42">Site A · live</text>
+            <rect x="112" y="24" width="96" height="28" rx="6" fill="#26323f"/><text x="122" y="42">Site B · live</text>
+            <rect x="224" y="24" width="96" height="28" rx="6" fill="#26323f"/><text x="234" y="42">Site C · new</text>
+            <text x="0" y="78">🔒 settings locked</text><text x="224" y="78" fill="#8fd3c3">editable</text>
+            <rect x="0" y="96" width="320" height="30" rx="6" fill="#2f7d6d"/><text x="12" y="115" fill="#fff">Bulk redeploy → needs approval, no auto-retry</text>
+            <text x="0" y="152" fill="#8a96a5">tests: API → real DB in Docker</text>
+          </g>
+        </svg>
+      </div>
+    </article>
+
+    <!-- 4: security -->
+    <article class="case flip">
+      <div>
+        <span class="num">04 · Security</span>
+        <h3>Finding the worst bug before the penetration testers did</h3>
+        <p class="stack">ASP.NET Core Web API · Blazor Server</p>
+        <dl>
+          <dt>Problem</dt>
+          <dd>A clinic web application was going to an external penetration test, and access rules had to hold for every user and every action.</dd>
+          <dt>What I did</dt>
+          <dd>Built login and permission-based access control that is checked on the server for every protected operation, and led a security review of the application ahead of the test.</dd>
+        </dl>
+        <span class="result">Highest-severity issue fixed before the pen test</span>
+      </div>
+      <div class="viz" aria-hidden="true">
+        <svg viewBox="0 0 320 150">
+          <g font-size="11" fill="#dde3ea">
+            <rect x="0" y="0" width="90" height="30" rx="6" fill="#26323f"/><text x="12" y="19">Request</text>
+            <text x="98" y="19" fill="#8a96a5">→</text>
+            <rect x="114" y="0" width="206" height="30" rx="6" fill="#2f7d6d"/><text x="124" y="19" fill="#fff">Server checks permission</text>
+            <text x="124" y="56" fill="#8fd3c3">allowed → run operation</text>
+            <text x="124" y="78" fill="#b4532a">denied  → 403, nothing runs</text>
+            <line x1="0" y1="100" x2="320" y2="100" stroke="#33404f"/>
+            <text x="0" y="126" fill="#8a96a5">Never trust the UI to hide a button.</text>
+          </g>
+        </svg>
+      </div>
+    </article>
+  </section>
+
+  <section id="how">
+    <p class="kicker">How I work</p>
+    <h2>Habits from regulated software</h2>
+    <p class="sub">Medical device software taught me to prove things instead of assuming them. These habits carry over to any product.</p>
+    <div class="principles">
+      <div class="principle">
+        <div class="ico">[ test ]</div>
+        <h3>Test against the real thing</h3>
+        <p>Integration tests against a real database in Docker, and checks on real hardware, not only mocks. I also owned testing and QA for my team's work.</p>
+      </div>
+      <div class="principle">
+        <div class="ico">[ trace ]</div>
+        <h3>Know why every line exists</h3>
+        <p>Requirements and test cases traced to risk controls, including cybersecurity risks, following IEC 62304. I take a feature from a rough idea to something people use.</p>
+      </div>
+      <div class="principle">
+        <div class="ico">[ ai ]</div>
+        <h3>Fast with AI, careful with output</h3>
+        <p>I use Claude Code and Codex every day with structured context and written rules, then verify what they produce with tests and reviews before it ships.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <p class="kicker">Toolbox</p>
+    <h2>What I use</h2>
+    <div class="toolbox">
+      <p><b>Backend</b>C#, .NET, ASP.NET Core Web API, REST, background services, EF Core, SQL</p>
+      <p><b>Cloud &amp; DevOps</b>Azure App Service, Azure Key Vault, CI/CD, Docker, Git</p>
+      <p><b>Frontend</b>Blazor (work), React (projects), WPF</p>
+      <p><b>Data</b>MySQL, PostgreSQL, Python, machine learning</p>
+      <p><b>Also</b>Java and Spring Boot (university and internship), DDD, Agile/Scrum</p>
+    </div>
+  </section>
+
+  <section id="code">
+    <p class="kicker">Open source</p>
+    <h2>Code you can read</h2>
+    <p class="sub">My work code is closed source. These are public projects from university and my own time.</p>
+    <div class="grid">
+      <a class="repo" href="https://github.com/SharmaTraders">
+        <h3>Sharma Traders · bachelor project</h3>
+        <p class="lang">C# · .NET · EF Core · React · PostgreSQL</p>
+        <p>Inventory and employee management system with domain-driven design, integration tests and CI/CD. Graded 12.</p>
+      </a>
+      <a class="repo" href="https://github.com/himal28924/Windows_delayed_ack_workaround">
+        <h3>Windows delayed ACK workaround</h3>
+        <p class="lang">C#</p>
+        <p>The fix from case 01: a custom socket setup for HttpClient that stops Windows from delaying TCP acknowledgements.</p>
+      </a>
+      <a class="repo" href="https://github.com/bestmovies-SEP6">
+        <h3>Best Movies</h3>
+        <p class="lang">C# · JavaScript · cloud &amp; DevOps</p>
+        <p>Semester project on cloud deployment and DevOps, with a .NET backend and a JavaScript frontend.</p>
+      </a>
+      <a class="repo" href="https://github.com/Remote-Greenhouse-Monitoring-System">
+        <h3>Remote greenhouse monitoring</h3>
+        <p class="lang">C · IoT</p>
+        <p>IoT semester project: embedded C on a sensor device sending readings to a backend.</p>
+      </a>
+    </div>
+  </section>
+
+  <section id="about">
+    <p class="kicker">Background</p>
+    <h2>About me</h2>
+    <ul class="timeline">
+      <li><span class="when">Oct 2024 – present</span><div><b>Software Engineer · MagVenture</b>Farum, Denmark. Backend, device and cloud software for magnetic stimulation devices.</div></li>
+      <li><span class="when">Feb 2023 – Jun 2023</span><div><b>Software Engineering Intern · Beumer Group</b>Aarhus, Denmark. A Windows service talking to devices over a legacy serial protocol, a WPF log-collection tool, and Java enterprise modules.</div></li>
+      <li><span class="when">Feb 2021 – Aug 2024</span><div><b>B.Eng. in Software Technology · VIA University College</b>Horsens, Denmark. Bachelor project graded 12.</div></li>
+      <li><span class="when">Certificates</span><div>SaMD, IEC 62304 and IEC 82304-1 · Medical Device Requirements Engineering (Medical Device HQ)</div></li>
+      <li><span class="when">Languages</span><div>English (fluent), Nepali (native), Hindi (proficient), Danish (basic)</div></li>
+      <li><span class="when">Outside work</span><div>Table tennis, badminton and anime.</div></li>
+    </ul>
+  </section>
+
+  <section class="contact" id="contact">
+    <h2>Let's talk</h2>
+    <p class="sub">I'm looking for a backend or .NET developer role in Denmark, in MedTech or any product where software has to be reliable.</p>
+    <div class="btns">
+      <a class="btn primary" href="mailto:himal28925@gmail.com">himal28925@gmail.com</a>
+      <a class="btn ghost" href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a>
+      <a class="btn ghost" href="https://github.com/himal28924">GitHub</a>
+    </div>
+  </section>
+
+</main>
+
+<footer>© 2026 Himal Sharma</footer>
+
+</body>
+</html>
