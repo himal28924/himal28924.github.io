@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Himal's Road · Play my journey</title>
+<meta name="description" content="An interactive anime-style journey through Himal Sharma's life, from a village in Nepal to MedTech software in Denmark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<a class="skip" href="../">Skip to my normal portfolio</a>
+
+<canvas id="scene" aria-label="3D scene: a desk with an open computer and a screwdriver" role="img"></canvas>
+
+<header class="hud">
+  <div class="brand">
+    <span class="logo">HIMAL'S ROAD</span>
+    <span class="level" id="levelLabel">Level 3 / 12 · KABOOM</span>
+  </div>
+  <div class="hud-right">
+    <button class="icon-btn" id="mute" aria-pressed="false" aria-label="Mute sound">Sound on</button>
+    <a class="portfolio-link" href="../">Normal portfolio</a>
+  </div>
+</header>
+
+<nav class="levels" aria-label="Levels">
+  <ol id="levelDots"></ol>
+</nav>
+
+<div class="hint" id="hint" role="status">
+  <span id="hintText">Grab the screwdriver and poke around inside the PC. Find what goes <b>KABOOM</b>.</span>
+  <button class="btn" id="pokeBtn">Poke it for me</button>
+</div>
+
+<div class="sfx" id="sfx" aria-hidden="true"></div>
+
+<section class="card" id="card" hidden aria-live="polite">
+  <p class="card-kicker">Level 3 cleared · Purtighat, Gulmi</p>
+  <h2>KABOOM</h2>
+  <p>Our PC had broken again, and the repair shop was a day's ride away. A repair took weeks. So I opened it, replugged every cable and poked a screwdriver in. KABOOM. The main switch saved the day.</p>
+  <p class="card-small">I still open things up to see how they work. These days it's FPGAs and schematics, and I check before I poke.</p>
+  <div class="card-actions">
+    <button class="btn ghost" id="again">Try again</button>
+    <button class="btn" id="nextLevel" disabled title="Coming soon">Next level (soon)</button>
+  </div>
+</section>
+
+<div class="fallback" id="fallback" hidden>
+  <p>Your browser can't show the 3D journey. Here's <a href="../">my normal portfolio</a> instead.</p>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
