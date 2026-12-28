@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070505">
+<title>The Frozen Explosion · Himal Sharma</title>
+<meta name="description" content="As a kid Himal Sharma blew up the family PC with a screwdriver. Fly through the frozen explosion and see what he builds now.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23ff7a2e%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="loading">
+<canvas id="stage" role="img" aria-label="3D scene: an old PC on a desk at sunset. After the explosion its parts hang frozen in the air."></canvas>
+<div class="veil" id="veil" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="skip" href="../">Skip to portfolio</a>
+  <button id="mute" type="button" aria-pressed="false">Sound on</button>
+</header>
+
+<main>
+  <section class="cap" id="cap-intro">
+    <p class="place">Purtighat, Gulmi, Nepal</p>
+    <h1>Our PC broke. The repair shop was a day’s ride away. So I opened it.</h1>
+    <p class="how" id="how-intro">Drag the screwdriver into the power supply.</p>
+    <button class="act" id="poke" type="button">Poke it</button>
+  </section>
+
+  <section class="cap" id="cap-freeze">
+    <h2>The main switch saved the day.</h2>
+    <p>The kid who blew things up now builds things that don’t.</p>
+    <p class="how" id="how-freeze">Everything here is loose. Grab it, spin it, flick it. Or keep scrolling.</p>
+  </section>
+
+  <section class="cap" id="cap-nic">
+    <h2>A two-second call that should take milliseconds</h2>
+    <p class="before">A diagnostic call from our software to a research device took about 2 seconds. I followed it down to the network layer. Windows was holding back the TCP acknowledgements.</p>
+    <p class="after">In .NET I wrote a custom socket setup that makes Windows acknowledge every packet immediately. No jumper needed. <a href="https://github.com/himal28924/Windows_delayed_ack_workaround">Workaround on GitHub</a></p>
+    <p class="meter"><span id="ms">0</span> <small>ms</small><i id="state">sending</i></p>
+    <button class="act before" id="fix" type="button">Move the jumper</button>
+    <button class="act after" id="again" type="button">Blow it up again</button>
+  </section>
+</main>
+
+<div class="tag" id="tag" aria-hidden="true">Drag this to NOW</div>
+<p class="sr" id="live" role="status"></p>
+
+<div class="fallback" id="fallback" hidden>
+  <p>As a kid in Purtighat, Nepal, I blew up our PC with a screwdriver. Now I build software that has to work.</p>
+  <p>Your browser can’t show the 3D version. <a href="../">Go to my portfolio</a>.</p>
+</div>
+<div class="load" id="load">Opening the case…</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
