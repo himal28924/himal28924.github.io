@@ -361,3 +361,9 @@ export function decal(w, h, px, draw, o = {}) {
   if (o.p) mesh.position.set(...o.p); if (o.r) mesh.rotation.set(...o.r);
   return mesh;
 }
+
+const ha = new THREE.Vector3(); const hb = new THREE.Vector3(); const hq = new THREE.Quaternion();
+/** where the pointer ray meets a plane z = const in an object's own space */
+export function localHit(obj, ray, z, out) { hq.copy(obj.quaternion).invert(); ha.copy(ray.origin).sub(obj.position).applyQuaternion(hq); hb.copy(ray.direction).applyQuaternion(hq); return out.copy(ha).addScaledVector(hb, (z - ha.z) / hb.z); }
+/** a soft round glow */
+let gt; export function glowTex() { if (gt) return gt; const [c, g] = canvas(128, 128); const k = g.createRadialGradient(64, 64, 10, 64, 64, 64); k.addColorStop(0, '#fff'); k.addColorStop(0.45, '#777'); k.addColorStop(1, '#000'); g.fillStyle = k; g.fillRect(0, 0, 128, 128); gt = tex(c); return gt; }

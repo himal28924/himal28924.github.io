@@ -2,7 +2,7 @@
 // Each one is touched for a few seconds and leads into the project after it.
 import * as THREE from 'three';
 import { Part, M, mat, rbox, box, cyl, lathe, extrude, poly, circleHole, wire, sheet, decal, canvas, tex, rng } from './kit.js';
-import { localHit, glowTex } from './scenes.js';
+import { localHit, glowTex } from './kit.js';
 import * as snd from './audio.js';
 
 const PI = Math.PI; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);

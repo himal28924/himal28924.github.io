@@ -1,7 +1,7 @@
 // The second half of the memories: Hulaki the postman, the recycling yard, the airport door, the ALL IN button.
 import * as THREE from 'three';
 import { Part, M, mat, rbox, box, cyl, lathe, extrude, poly, circleHole, wire, sheet, decal, canvas, tex, rng } from './kit.js';
-import { localHit, glowTex } from './scenes.js';
+import { localHit, glowTex } from './kit.js';
 import { rrect, holeRect } from './memories.js';
 import * as snd from './audio.js';
 
@@ -119,7 +119,7 @@ export function airportDoor() {
 }
 export class DoorScene {
   constructor(obj, part, el, figure, light) {
-    this.obj = obj; this.part = part; this.el = el; this.fig = figure; this.used = false; this.t = -1; this.open = 0; this.frost = 0; const { W, H, y0 } = part;
+    this.obj = obj; this.part = part; this.el = el; this.fig = figure; this.used = false; this.hold = false; this.t = -1; this.open = 0; this.frost = 0; const { W, H, y0 } = part;
     // the night outside: street lamp, snow on the ground, snow in the air
     this.m = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uO: { value: 0 } }, vertexShader: VS, fragmentShader: `varying vec2 vUv; uniform float uT, uO; float h(vec2 p){ return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
       void main(){ vec2 u = vUv; vec3 c = mix(vec3(.028, .05, .085), vec3(.006, .012, .03), smoothstep(.2, .95, u.y)); float tl = .34 + .05 * n(vec2(u.x * 9., 1.)) + .03 * n(vec2(u.x * 40., 4.)); c = mix(c, vec3(.004, .008, .014), smoothstep(tl + .01, tl - .01, u.y));
@@ -137,7 +137,7 @@ export class DoorScene {
   act() { if (this.t >= 0 && this.t < 5.2) return; this.used = true; this.t = 0; setDone(this.el, false); snd.slide(true); snd.wind(); }
   leave() { if (!this.used) return; this.used = false; this.t = -1; setDone(this.el, false); }
   update(dt, active, now) {
-    const t0 = this.t; if (t0 >= 0) this.t += dt; const t = this.t; const want = t >= 0 && t < 3.35 ? 1 : 0; if (t0 < 3.35 && t >= 3.35 && active) snd.slide(false); if (t0 < 2.1 && t >= 2.1) setDone(this.el, true); this.open += (want - this.open) * ease(dt, want ? 4.2 : 5.5); for (const l of this.part.leaves) l.g.position.x = l.s * (l.lw / 2 + this.open * (l.lw - 0.07)); this.m.uniforms.uT.value = now; this.m.uniforms.uO.value = this.open; const cold = t < 0 ? 0 : smooth((t - 0.35) / 1.5) * (1 - smooth((t - 3.7) / 1.8)); this.frost += (cold - this.frost) * ease(dt, 6);
+    const t0 = this.t; if (t0 >= 0) this.t += dt; const t = this.t; const want = this.hold || (t >= 0 && t < 3.35) ? 1 : 0; if (t0 < 3.35 && t >= 3.35 && active) snd.slide(false); if (t0 < 2.1 && t >= 2.1) setDone(this.el, true); this.open += (want - this.open) * ease(dt, want ? 4.2 : 5.5); for (const l of this.part.leaves) l.g.position.x = l.s * (l.lw / 2 + this.open * (l.lw - 0.07)); this.m.uniforms.uT.value = now; this.m.uniforms.uO.value = this.open; const cold = t < 0 ? 0 : smooth((t - 0.35) / 1.5) * (1 - smooth((t - 3.7) / 1.8)); this.frost += (cold - this.frost) * ease(dt, 6);
     const f = this.fig; if (f) { // out, one shiver, straight back in
       const zIn = 0.78; const zOut = -0.62; const a = smooth((t - 0.75) / 0.75); const b = smooth((t - 2.1) / 0.62); const k = t < 0 ? 0 : a - b; const turn = t < 0 ? 1 : 1 - smooth((t - 0.1) / 0.5) * (1 - smooth((t - 1.95) / 0.22)); const step = t > 0.75 && t < 2.8 && k > 0.02 && k < 0.98 ? Math.abs(Math.sin(t * (t > 2 ? 21 : 13))) : 0; const shiver = t > 1.35 && t < 4.6 ? Math.sin(now * 62) * 0.022 * (t < 2.1 ? 1 : 1 - (t - 2.1) / 2.5) : 0; f.position.set(mix(0.52, 0.1, k) + shiver, this.y0 + 0.012 + step * 0.075, mix(zIn, zOut, k)); f.rotation.set(0, mix(PI - 0.1, -0.22, turn) + shiver * 1.4, step * 0.05 * Math.sin(t * 13)); }
     const s = this.open > 0.05 || (t > 0 && t < 6); this.snow.visible = s; if (s) { this.fl.forEach((q, i) => { const u = (q.s + now * 0.42 * q.k) % 1; const z = -0.5 + u * 2.3; q1.setFromEuler(eu.set(now * 2 + q.w, q.w, 0)); mm.compose(t3.set(q.x * (1 + u * 0.8) + Math.sin(now * 2 + q.w) * 0.07, this.y0 + q.y * (1 - u * 0.55), z), q1, sc.setScalar(q.k * this.open * smooth(u * 6) * smooth((1 - u) * 4) + 0.0001)); this.snow.setMatrixAt(i, mm); }); this.snow.instanceMatrix.needsUpdate = true; }

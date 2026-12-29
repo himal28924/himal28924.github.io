@@ -208,6 +208,8 @@ function boot() {
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160); flight = new Flight(reduce); mark.geometry.userData.shared = mark.material.userData.shared = true; addEventListener('resize', resize); resize(); listen(); requestAnimationFrame(frame);
   if (params.has('debug')) window.__w = { get id() { return id; }, get W() { return W; }, get active() { return active && active.id; }, get busy() { return busy; }, get player() { return player; }, stations: () => stations, portals: () => portals, camera, renderer, input, stats, flight, cam, get scene() { return scene; }, go, walkNext, get level() { return level; }, set paused(v) { paused = v; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); }, visit(sid) { const s = stations.find((q) => q.id === sid); if (active && active !== s) leave(); player.pos.set(s.pos[0], 0, s.pos[1]); if (active !== s) enter(s); }, act(i = 0) { active.say.actions[i].run(); } };
 }
+/** gets the canvas and the next world ready early, so the flight starts at once */
+export function warmUp(w) { if (!loading.has(w)) { preload(w); boot(); } }
 /** called by the Nepal page, which has its own scene and can sleep */
 export function hostNepal(api) { nepal = api; id = 'nepal'; }
 /** called by a world's own page */

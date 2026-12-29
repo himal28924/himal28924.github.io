@@ -30,3 +30,8 @@ body.via { --ember: #ffb457; } body.magventure { --ember: #2ee6cf; }
 @media (max-width: 620px) { .wbar { flex-wrap: wrap; padding: 4px 14px 6px; } .wbar .map { order: 3; width: 100%; } .map ol { justify-content: space-between; } .say { bottom: 90px; padding: 16px 18px; max-height: 46vh; overflow: auto; } .wfoot { bottom: 22px; left: 14px; right: 14px; justify-content: space-between; } }
 @media (max-height: 620px) { .say { padding: 14px 18px; bottom: 16px; } .say h2 { font-size: 20px; } .wfoot { bottom: 16px; } }
 @media (prefers-reduced-motion: reduce) { .say, .wbar, .wfoot { transition-duration: .01s; } }
+
+/* on the Nepal page the row of worlds sits in that page's own bar */
+.bar { align-items: flex-start; } .bar .map a { text-decoration: none; padding: 2px 14px 10px; } .bar .map a small { display: block; } @media (max-width: 860px) { .bar .map { display: none; } }
+.links { display: flex; flex-wrap: wrap; gap: 2px 20px; } .links a { padding: 6px 0; font-weight: 600; }
+.bar { padding-bottom: 22px; background: linear-gradient(rgba(7,5,5,.78), rgba(7,5,5,.5) 60%, transparent); }

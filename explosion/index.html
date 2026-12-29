@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070505">
 <title>The Frozen Explosion · Himal Sharma</title>
-<meta name="description" content="As a kid Himal Sharma blew up the family PC with a screwdriver. Fly through the frozen explosion and see what he builds now.">
+<meta name="description" content="As a kid Himal Sharma blew up the family PC with a screwdriver. Fly through the frozen explosion, then walk through the years that followed.">
 <link rel="canonical" href="https://himal28924.github.io/explosion/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://himal28924.github.io/explosion/">
 <meta property="og:title" content="The Frozen Explosion · Himal Sharma">
-<meta property="og:description" content="As a kid I blew up the family PC with a screwdriver. Fly through the frozen explosion and see what I build now.">
+<meta property="og:description" content="As a kid I blew up the family PC with a screwdriver. Fly through the frozen explosion, then walk through the years that followed.">
 <meta property="og:image" content="https://himal28924.github.io/explosion/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="worlds.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -38,12 +39,11 @@
     <button id="chap" type="button" aria-expanded="false" aria-controls="chapters"><span>The explosion</span></button>
     <ol id="chapters">
       <li><button type="button">The explosion</button></li>
-      <li><button type="button">Network call</button></li>
-      <li><button type="button">Updates</button></li>
-      <li><button type="button">Permissions</button></li>
-      <li><button type="button">Deployments</button></li>
-      <li><button type="button">Denmark</button></li>
-      <li><button type="button">Contact</button></li>
+      <li><button type="button">Dad’s laptop</button></li>
+      <li><button type="button">Sending photos</button></li>
+      <li><button type="button">Dad’s phone</button></li>
+      <li><button type="button">Recycling</button></li>
+      <li><button type="button">The airport</button></li>
     </ol>
   </nav>
   <button id="mute" type="button" aria-pressed="false">Sound on</button>
@@ -52,48 +52,33 @@
 <main>
   <section class="cap" id="cap-intro">
     <p class="place">Purtighat, Gulmi, Nepal</p>
-    <h1>Our PC broke. The repair shop was a day’s ride away. So I opened it.</h1>
-    <p class="how" id="how-intro">Drag the screwdriver into the power supply. Our first landline is on the desk too: changing the ringtone was my job.</p>
+    <h1>Our PC broke, so I opened it.</h1>
+    <p class="how" id="how-intro">Drag the screwdriver into the power supply.</p>
     <button class="act" id="poke" type="button">Poke it</button>
     <button class="act ghost" id="ring" type="button">Change the ringtone</button>
   </section>
 
   <section class="cap" id="cap-freeze">
     <h2>The main switch saved the day.</h2>
-    <p>The kid who blew things up now builds things that don’t.</p>
-    <p class="how" id="how-freeze">Everything here is loose. Grab it, spin it, flick it. Or keep scrolling.</p>
+    <p>Now I build things that don’t blow up.</p>
+    <p class="how" id="how-freeze">Everything here is loose. Grab it, spin it, throw it.</p>
     <p class="status" id="state-play" role="status"></p>
-    <button class="act ghost first" id="hit" type="button">Hit a ball</button>
+    <button class="act first" id="goon" type="button">Fly on</button>
+    <button class="act ghost" id="hit" type="button">Hit a ball</button>
   </section>
 
   <section class="cap mem" id="cap-laptop">
     <h2>Half of Dad’s laptop screen was dead.</h2>
-    <p class="before">So I moved every window to the half that worked: Windows key and arrow.</p>
+    <p class="before">Drag the window to the half that works.</p>
     <p class="after">I still find a way around the problem.</p>
     <button class="act before" id="do-laptop" type="button">Snap the window</button>
   </section>
 
-  <section class="cap" id="cap-nic">
-    <h2>A two-second call that should take milliseconds</h2>
-    <p class="before">A diagnostic call from our software to a research device took about 2 seconds. I followed it down to the network layer. Windows was holding back the TCP acknowledgements.</p>
-    <p class="after">In .NET I wrote a custom socket setup that makes Windows acknowledge every packet immediately. No jumper needed. <a href="https://github.com/himal28924/Windows_delayed_ack_workaround">Workaround on GitHub</a></p>
-    <p class="meter"><span id="ms">0</span> <small>ms</small><i id="state">sending</i></p>
-    <button class="act before" id="fix" type="button">Move the jumper</button>
-  </section>
-
   <section class="cap mem" id="cap-photo">
-    <h2>Many of our neighbours had children working abroad.</h2>
-    <p class="before">I helped them call, email and send photos, often for free.</p>
+    <h2>I helped neighbours reach their children abroad.</h2>
+    <p class="before">Calls, emails and photos, often for free.</p>
     <p class="after">Sent, all the way from the village.</p>
     <button class="act before" id="do-photo" type="button">Send the photo</button>
-  </section>
-
-  <section class="cap" id="cap-drive">
-    <h2>Updating a clinical device without breaking it</h2>
-    <p>A power cut must never leave a clinic’s device broken. I designed an update service for that and named it Hulaki, Nepali for postman. It checks the signature first and saves its progress at every step.</p>
-    <p class="bar4" aria-hidden="true"><i></i><i></i><i></i><i></i></p>
-    <p class="status" id="state-drive">Step 1 of 4: Find the USB package</p>
-    <button class="act" id="cut" type="button">Cut the power</button>
   </section>
 
   <section class="cap mem" id="cap-phone">
@@ -103,62 +88,23 @@
     <button class="act before" id="do-phone" type="button">Share with everyone</button>
   </section>
 
-  <section class="cap" id="cap-lock">
-    <h2>Finding the worst bug before the penetration testers did</h2>
-    <p>I built login and permission checks that run on the server for every protected operation. Then I led the security review, and the highest-severity issue was fixed before the pen test.</p>
-    <p class="status" id="state-lock">Waiting for a request</p>
-    <button class="act" id="fake" type="button">Throw a fake request</button>
-  </section>
-
   <section class="cap mem" id="cap-yard">
-    <h2>We started a recycling business in Butwal. Then the drivers sold to other buyers.</h2>
-    <p class="before">I planned it again around cardboard and plastic.</p>
-    <p class="after">It survived. One part fails, the rest keeps running.</p>
+    <h2>We started a recycling business in Butwal.</h2>
+    <p class="before">Then the drivers sold to other buyers, so I planned it again.</p>
+    <p class="after">Cardboard and plastic kept it alive.</p>
     <button class="act before" id="do-yard" type="button">Switch to cardboard and plastic</button>
   </section>
 
-  <section class="cap" id="cap-city">
-    <h2>Deployments that can’t take a live clinic down</h2>
-    <p>I was the main developer of the platform behind these clinic sites. Settings lock once a site is live, and a bulk redeploy needs a person’s approval.</p>
-    <p class="status" id="state-city">Site F failed to deploy. Nothing retries by itself.</p>
-    <button class="act" id="approve" type="button">Approve redeploy</button>
-    <button class="act ghost" id="change" type="button">Change a live site</button>
-  </section>
-
   <section class="cap mem" id="cap-door">
-    <h2>February 2021. I landed in Denmark.</h2>
+    <p class="place">February 2021</p>
+    <h2>I landed in Denmark.</h2>
     <p class="before">Time to step outside the airport.</p>
     <p class="after">I felt the cold and went straight back inside.</p>
     <button class="act before" id="do-door" type="button">Open the door</button>
-  </section>
-
-  <section class="cap mem" id="cap-allin">
-    <h2>I quit my warehouse job to look for an internship.</h2>
-    <p>It worked.</p>
-    <button class="act" id="do-allin" type="button">Go all in</button>
-  </section>
-
-  <section class="cap" id="cap-rebuild">
-    <h2>Same kid. Better habits.</h2>
-    <p>Medical device software taught me to prove things instead of assuming them.</p>
-  </section>
-
-  <section class="cap" id="cap-try">
-    <h2>Go on. Try again.</h2>
-    <p class="how">Drag the screwdriver into the new machine.</p>
-    <button class="act" id="repoke" type="button">Poke it</button>
-  </section>
-
-  <section class="cap" id="cap-end">
-    <h2>I build software that has to work.</h2>
-    <p>I’m looking for a backend or .NET developer role in Denmark, in MedTech or any product where software has to be reliable.</p>
-    <p class="links"><a class="mail" href="mailto:himal28925@gmail.com">himal28925@gmail.com</a><a href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a><a href="https://github.com/himal28924">GitHub</a></p>
-    <a class="act" href="../">See the full portfolio</a>
-    <button class="act ghost" id="again" type="button">Blow it up again</button>
+    <button class="act after" id="leave" type="button">Go out again</button>
   </section>
 </main>
 
-<div class="tag" id="tag" aria-hidden="true">Drag this to NOW</div>
 <p class="sr" id="live" role="status"></p>
 
 <div class="fallback" id="fallback" hidden>
