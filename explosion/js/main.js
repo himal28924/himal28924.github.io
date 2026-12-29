@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, quality, canvas, tex, rng, rbox, Part, box, cyl } from './kit.js';
+import { M, quality, drawn as drawnK, cel, canvas, tex, rng, rbox, Part, box, cyl } from './kit.js';
 import * as PT from './parts.js';
 import { buildRoom } from './room.js';
 import { World, Body, Rope, boxColliders } from './physics.js';
@@ -239,10 +239,10 @@ const lapS = new LaptopScene(lapB.obj, lapP, capEl('laptop')); const postS = new
 const MEM = [[I.laptop, lapS, 'laptop'], [I.photo, postS, 'photo'], [I.phone, phoneS, 'phone'], [I.yard, yardS, 'yard'], [I.door, doorS, 'door']];
 
 // ---------- sizing ----------
-let W = 0; let H = 0; let dpr = 1; const LEVELS = [1, 0.84, 0.7, 0.6]; let level = 0;
+let W = 0; let H = 0; let dpr = 1; const LEVELS = strong ? [1, 0.84, 0.7, 0.6] : [1, 0.77, 0.65, 0.54, 0.46]; const LOW = LEVELS.length - 1; let level = 0; let lifted = false;
 // the canvas keeps its size; only the picture drawn into it gets coarser, from buffers that already exist
 function setLevel(i) { level = i; const t = post.use(i); sparks.u.uRes.value.set(t.w, t.h); dust.material.uniforms.uH.value = t.h; }
-function resize() { W = canvasEl.clientWidth; H = canvasEl.clientHeight; dpr = Math.min(devicePixelRatio || 1, light ? 1.5 : 1.75); const cap = Math.sqrt((light ? 0.8e6 : strong ? 3.2e6 : 1.0e6) / (W * H * dpr * dpr)); if (cap < 1) dpr *= cap; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.size(renderer.domElement.width, renderer.domElement.height, LEVELS); setLevel(level); }
+function resize() { W = canvasEl.clientWidth; H = canvasEl.clientHeight; dpr = Math.min(devicePixelRatio || 1, light ? 1.5 : 1.75); const cap = Math.sqrt((light ? 0.8e6 : strong ? 3.2e6 : 1.7e6) / (W * H * dpr * dpr)); if (cap < 1) dpr *= cap; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.size(renderer.domElement.width, renderer.domElement.height, LEVELS); setLevel(level); }
 new ResizeObserver(resize).observe(canvasEl); resize();
 
 // ---------- state ----------
@@ -442,7 +442,7 @@ function update(dt) {
   const ed = clamp(W * 0.034, 18, 52); const textR = ed + (H <= 520 ? Math.min(400, W * 0.48) : Math.min(430, W - 2 * ed)) + 22; const side = W > 720 ? 58 : 14; const room = Math.max(60, (W - side - textR) / 2); if (cur.w && narrow < 1) { const need = (cur.w * H) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cur.p.distanceTo(cur.l) * room); pull = Math.max(pull, mix(clamp(need, 1, 2.4), 1, narrow)); }
   camera.fov = fov; camera.aspect = asp; camera.near = 0.05; camera.position.copy(cur.l).addScaledVector(_a.copy(cur.p).sub(cur.l), pull); if (camera.position.z > 15) camera.position.z = 15;
   if (!reduce) { const px = ptr.over && !ptr.touch ? ndc.x : 0; const py = ptr.over && !ptr.touch ? ndc.y : 0; pv.x += (px - pv.x) * Math.min(1, dt * 2.2); pv.y += (py - pv.y) * Math.min(1, dt * 2.2); const amp = mix(0.24, 0.1, nk); _b.set(pv.x * amp + Math.sin(now * 0.23) * 0.05, pv.y * amp * 0.6 + Math.sin(now * 0.31) * 0.035, 0); camera.lookAt(cur.l); camera.position.add(_b.applyQuaternion(camera.quaternion)); camera.position.add(_b.set(Math.sin(now * 71), Math.sin(now * 83 + 1), Math.sin(now * 59 + 2)).multiplyScalar(shake * 0.16)); }
-  { let m = 0; for (const i of HANDS) m = Math.max(m, near[i] || 0); const u = post.mFinal.uniforms; const goTo = state === 'frozen' && camT > 1.6 ? 1 : 0; u.an.value += (goTo * mix(0.75, 1, m) - u.an.value) * (1 - Math.exp(-dt * 3)); const v = Math.abs(camT - camWas) / Math.max(dt, 1e-3); camWas = camT; rush += ((reduce || state !== 'frozen' ? 0 : clamp((v - 0.35) / 1.1)) - rush) * (1 - Math.exp(-dt * 6)); u.sl.value = rush * u.an.value; }
+  { let m = 0; for (const i of HANDS) m = Math.max(m, near[i] || 0); const u = post.mFinal.uniforms; const goTo = state === 'frozen' && camT > 1.6 ? 1 : 0; u.an.value += (goTo - u.an.value) * (1 - Math.exp(-dt * 3)); const v = Math.abs(camT - camWas) / Math.max(dt, 1e-3); camWas = camT; rush += ((reduce || state !== 'frozen' ? 0 : clamp((v - 0.35) / 1.1)) - rush) * (1 - Math.exp(-dt * 6)); u.sl.value = rush * u.an.value; if (u.an.value > 0.985 && u.an.value < 1 && goTo) { u.an.value = 1; if (level > 1 && !lifted) { lifted = true; setLevel(level - 1); } /* no lens blur to pay for any more */ } drawnK.value = u.an.value; }
   camera.lookAt(cur.l); if (shake > 0.01) camera.rotateZ(Math.sin(now * 47) * shake * 0.03); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const sx = (cur.sx / 0.17) * ((textR + W - side) / 2 / W - 0.5) * (1 - narrow); const sy = mix(cur.sy, -0.17 - nk * 0.05, narrow); camera.projectionMatrix.elements[8] += sx * 2; camera.projectionMatrix.elements[9] += sy * 2; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   // shadows stay sharp by following the focus point
@@ -463,14 +463,15 @@ function frame(t) {
   requestAnimationFrame(frame); if (document.hidden || paused) { prev = t; return; } const raw = (t - prev) / 1000; if (raw < 0.0145) return; prev = t; // never faster than about 60 a second
   { let d = clamp(raw, 0.001, 0.4); while (d > 0) { const h = Math.min(d, 0.1); update(h); d = d - h < 0.004 ? 0 : d - h; } } post.render(scene, camera, smoke); stats.ms = mix(stats.ms, raw * 1000, 0.05);
   // drop resolution rather than frames
-  if (++frames > 90 && raw < 0.2) { slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 70 && level < 3 && state !== 'boom' && state !== 'poke') { setLevel(level + 1); slow = 0; quick = 0; }
+  if (++frames > 90 && raw < 0.2) { slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 70 && level < LOW && state !== 'boom' && state !== 'poke') { setLevel(level + 1); slow = 0; quick = 0; }
     // and climb back after a passing hiccup, a limited number of times
-    quick = raw < 0.0185 ? quick + 1 : Math.max(0, quick - 4); if (quick > 400 && level > 0 && climbs < 3 && state === 'frozen') { setLevel(level - 1); quick = 0; climbs++; } }
+    quick = raw < 0.0185 ? quick + 1 : Math.max(0, quick - 4); if (quick > 400 && level > 0 && climbs < 4 && state === 'frozen') { setLevel(level - 1); quick = 0; climbs++; } }
 }
 if (params.has('debug')) window.__x = { screenH, THREE, scene, camera, world, ropes, post, sparks, smoke, renderer, stats, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get camT() { return camT; }, R, get scale() { return LEVELS[level]; }, setLevel, I, lapS, postS, phoneS, yardS, doorS, KEYS, SCREENS, land, BALLS, heroes, hitBall, strong, depart, sets };
 performance.mark('t_setup');
 history.scrollRestoration = 'manual'; scrollTo(0, 0);
 try { // compile everything up front so the blast itself never stutters
+  scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) cel(m); });
   const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.setRenderTarget(post.main); const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(smoke.scene, camera), renderer.compileAsync(flow.scene, flow.cam), post.warm()]; renderer.setRenderTarget(null); // the driver builds these side by side
   hid.forEach((o) => { o.visible = false; }); snd.prepare(); await Promise.all(jobs); performance.mark('t_shaders');
   // rehearse the frozen moment once with everything switched on: uploads and first draws happen behind the loading screen
@@ -478,7 +479,7 @@ try { // compile everything up front so the blast itself never stutters
   const back = []; scene.traverse((o) => { if (o.isLight) return; back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); smoke.u.uA.value = 1; sparks.u.uI.value = 1; key.shadow.needsUpdate = sun.shadow.needsUpdate = true; post.render(scene, camera, smoke); for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f; }
   R.blown.visible = true; for (const h of heroes) h.obj.visible = !h.range; for (const q of sets) q.meshes.forEach((m) => { m.visible = true; }); smoke.u.uA.value = 1;
   const gl = renderer.getContext(); const px = new Uint8Array(4); const sync = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; const time = () => { const t = performance.now(); key.shadow.needsUpdate = true; post.render(scene, camera, smoke); sync(); return performance.now() - t; };
-  for (let i = LEVELS.length - 1; i >= 0; i--) { setLevel(i); time(); } const ms = [time(), time(), time()].sort((x, y) => x - y)[1]; if (ms > 16) { const want = Math.sqrt(20 / ms); let i = 0; while (i < 3 && LEVELS[i] > want + 0.04) i++; setLevel(i); time(); } stats.probe = ms; // pick the resolution now, not in the middle of the blast
+  for (let i = LEVELS.length - 1; i >= 0; i--) { setLevel(i); time(); } const ms = [time(), time(), time()].sort((x, y) => x - y)[1]; if (ms > 16) { const want = Math.sqrt(20 / ms); let i = 0; while (i < LOW && LEVELS[i] > want + 0.04) i++; setLevel(i); time(); } stats.probe = ms; // pick the resolution now, not in the middle of the blast
   boomP = 0; reducedStop = -1; reset(); shown = 'x'; stT = 0; update(0.001);
 } catch (e) { console.error(e); }
 // paint every caption once, all but invisible, so the browser does not do it in the middle of a camera move

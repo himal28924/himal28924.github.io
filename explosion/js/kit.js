@@ -88,11 +88,20 @@ export const grunge = makeGrunge(512);
 
 // ---------- materials ----------
 export const quality = { fast: false };
+/** 0 = filmed, 1 = drawn: no grime, and the light falls in flat steps */
+export const drawn = { value: 0 };
+const CEL = `
+  if (uDraw > .003) { vec3 W = vec3(.3, .55, .15); vec3 lit = max(outgoingLight - totalEmissiveRadiance, 0.); vec3 base = diffuseColor.rgb; float L = dot(lit, W) / (dot(base, W) + .03); float a = max(fwidth(L), .004);
+    float st = .09 + .27 * smoothstep(.1 - a, .1 + a, L) + .52 * smoothstep(.42 - a, .42 + a, L) + .75 * smoothstep(1.9 - a, 1.9 + a, L); vec3 hue = lit / (base + .06); hue /= dot(hue, W) + .02; vec3 tint = mix(vec3(1.), clamp(hue, .3, 2.2), .45);
+    tint = mix(tint * vec3(.82, .86, 1.3), tint, smoothstep(.1, .8, st)); outgoingLight = mix(outgoingLight, base * tint * st + totalEmissiveRadiance, uDraw); }
+  #include <opaque_fragment>`;
+/** gives a lit material without grime the same drawn light */
+export function cel(m) { if (m.userData.cel || m === glassMat) return; m.userData.cel = true; const old = m.onBeforeCompile; const key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { old.call(m, s, r); if (s.fragmentShader.includes('uDraw')) return; s.uniforms.uDraw = drawn; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDraw;').replace('#include <opaque_fragment>', CEL); }; m.customProgramCacheKey = () => 'cel' + key; }
 // Every material gets object-space grime, scratches, grain and soot, so nothing is a flat colour.
 function patch(shader) {
   const m = this;
   shader.uniforms.tGrunge = { value: grunge };
-  shader.uniforms.uG = m.userData.g; if (quality.fast) shader.fragmentShader = '#define FAST_GRIME\n' + shader.fragmentShader;
+  shader.uniforms.uDraw = drawn; shader.uniforms.uG = m.userData.g; if (quality.fast) shader.fragmentShader = '#define FAST_GRIME\n' + shader.fragmentShader;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -102,7 +111,7 @@ function patch(shader) {
       #endif`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform sampler2D tGrunge; uniform vec4 uG; varying vec3 vOP; varying vec3 vON;
+      uniform sampler2D tGrunge; uniform float uDraw; uniform vec4 uG; varying vec3 vOP; varying vec3 vON;
       vec4 triG(float s){
         #ifdef FAST_GRIME
           vec3 a = abs(vON), g = vOP * s; vec2 u = a.x > a.y && a.x > a.z ? g.zy : a.y > a.z ? g.xz : g.xy;
@@ -114,8 +123,8 @@ function patch(shader) {
         return texture2D(tGrunge, p.zy) * w.x + texture2D(tGrunge, p.xz) * w.y + texture2D(tGrunge, p.xy) * w.z;
       }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      vec4 gr = triG(uG.x); vec4 grBig = triG(uG.x * .23);
-      float soot = smoothstep(1.02 - uG.w, 1.3 - uG.w, grBig.r * .75 + gr.r * .45);
+      vec4 gr = triG(uG.x); vec4 grBig = triG(uG.x * .23); gr = mix(gr, vec4(.6, 0., .5, .5), uDraw);
+      float soot = smoothstep(1.02 - uG.w, 1.3 - uG.w, grBig.r * .75 + gr.r * .45) * (1. - uDraw);
       diffuseColor.rgb *= (.8 + .34 * gr.r) * mix(1., .1, soot);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor + (gr.r - .5) * uG.y + gr.g * uG.y * .7 + soot * .45, .05, 1.);`)
@@ -123,21 +132,22 @@ function patch(shader) {
       metalnessFactor *= 1. - soot * .75;`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
-        float hgt = (gr.b * .35 - gr.g * .8 + gr.r * .9) * uG.z;
+        float hgt = (gr.b * .35 - gr.g * .8 + gr.r * .9) * uG.z * (1. - uDraw);
         vec3 sp = -vViewPosition;
         vec3 sx = dFdx(sp), sy = dFdy(sp);
         vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
         float det = dot(sx, r1) * faceDirection;
         vec3 grad = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
         normal = normalize(abs(det) * normal - grad);
-      }`);
+      }`)
+    .replace('#include <opaque_fragment>', CEL);
 }
 /** g = [texture scale, roughness variation, bump height, soot 0..1] */
 export function mat(opts, g = [0.6, 0.3, 0.002, 0]) {
   const { physical, ...rest } = opts;
   const m = physical ? new THREE.MeshPhysicalMaterial(rest) : new THREE.MeshStandardMaterial(rest);
   m.vertexColors = true;
-  m.userData.g = { value: new THREE.Vector4(...g) };
+  m.userData.cel = true; m.userData.g = { value: new THREE.Vector4(...g) };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'grunge' + quality.fast;
   return m;
