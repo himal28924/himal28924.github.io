@@ -56,9 +56,17 @@
 
 <div class="fallback" id="fallback" hidden>
   <p>As a kid in Purtighat, Nepal, I blew up our PC with a screwdriver. Now I build software that has to work.</p>
-  <p>Your browser can’t show the 3D version. <a href="../">Go to my portfolio</a>.</p>
+  <p>The 3D version couldn’t load here. <a href="">Try again</a> or <a href="../">go to my portfolio</a>.</p>
 </div>
 <div class="load" id="load">Opening the case…</div>
-<script type="module" src="js/main.js"></script>
+<script>
+// If a file or the 3D setup fails before the scene is ready, show the text version instead of loading forever.
+function loadFailed() {
+  if (!document.body.classList.contains('loading')) return;
+  document.getElementById('fallback').hidden = false; document.body.classList.remove('loading');
+}
+addEventListener('error', loadFailed); addEventListener('unhandledrejection', loadFailed);
+</script>
+<script type="module" src="js/main.js" onerror="loadFailed()"></script>
 </body>
 </html>

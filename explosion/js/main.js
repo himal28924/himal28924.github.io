@@ -42,7 +42,7 @@ performance.mark('t_fonts');
 }
 const shadow = (l, size, r, far) => { l.castShadow = true; l.shadow.mapSize.set(size, size); const c = l.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.near = 0.5; c.far = far; l.shadow.bias = -0.0006; l.shadow.normalBias = strong ? 0.014 : 0.028; l.shadow.radius = 4; };
 const sun = new THREE.DirectionalLight(0xff8a3c, 7); sun.position.set(-8.6, 10.6, -10.2); sun.target.position.set(-0.8, 0.6, 1.6); if (strong) shadow(sun, 2048, 8, 30); scene.add(sun, sun.target);
-const key = new THREE.DirectionalLight(0xffd9b8, 0.5); shadow(key, strong ? 2048 : light ? 1024 : 1536, 8, 30); scene.add(key, key.target);
+const key = new THREE.DirectionalLight(0xffd9b8, 0.5); shadow(key, strong ? 2048 : light ? 1024 : 1280, 8, 30); scene.add(key, key.target);
 const ember = new THREE.PointLight(0xff5516, 0, 8.5, 1.5); ember.position.copy(C); scene.add(ember);
 const psuGlow = new THREE.PointLight(0xff7a28, 5, 4.5, 1.8); psuGlow.position.set(-1.2, 3.1, 0.5); scene.add(psuGlow);
 const torch = psuGlow; // before the blast it glows in the PSU, afterwards it follows the pointer
@@ -380,7 +380,7 @@ function update(dt) {
   if (swap) { _a.copy(key.position); key.position.copy(sun.position); sun.position.copy(_a); _a.copy(kt); kt.copy(st); st.copy(_a); key.color.set(0xff8a3c); sun.color.set(0xffd9b8); const i = key.intensity; key.intensity = sun.intensity; sun.intensity = i; }
   key.target.updateMatrixWorld(); sun.target.updateMatrixWorld();
   // shadow maps take turns; the frozen scene barely moves
-  frameNo++; sun.shadow.autoUpdate = key.shadow.autoUpdate = false; sun.shadow.needsUpdate = strong; key.shadow.needsUpdate = strong || frameNo < 4 || state === 'boom' || frameNo % 2 === 1;
+  frameNo++; sun.shadow.autoUpdate = key.shadow.autoUpdate = false; sun.shadow.needsUpdate = strong; key.shadow.needsUpdate = strong || frameNo < 4 || state === 'boom' || frameNo % (state === 'frozen' && !world.bodies.some((b) => b.awake) ? 5 : 2) === 1;
   if (ptr.over && isOut()) { const r = aim(); _a.copy(r.origin).addScaledVector(r.direction, clamp(cur.f * pull * 0.8, 1.2, 6)); torch.position.lerp(_a, Math.min(1, dt * 10)); torch.intensity += (mix(1.5, 0.5, nk) - torch.intensity) * dt * 4; } else torch.intensity *= Math.exp(-dt * 3);
   const df = post.mDof.uniforms; df.focus.value = cur.f * pull; df.aper.value = cur.a * mix(1.4, 3.2, clamp(cur.f / 9)) ; const fu = post.mFinal.uniforms; fu.uT.value = now % 10; fu.flash.value = reduce ? 0 : flash * 1.1; fu.expo.value = mix(1.5, 1.12, o); fu.ca.value = 0.01 + shake * 0.05; fu.bloom.value = 0.085 + flash * 0.1;
   hoverT -= dt; if (hoverT < 0 && !holding()) { hoverT = 0.08; canvasEl.classList.toggle('can-grab', ptr.over && !ptr.touch && (overDriver() || overJumper() || (state === 'frozen' && !!pick(0.05)))); }
@@ -390,7 +390,7 @@ let paused = false;
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden || paused) { prev = t; return; } const raw = (t - prev) / 1000; prev = t; update(clamp(raw, 0.001, 0.05)); post.render(scene, camera, smoke); stats.ms = mix(stats.ms, raw * 1000, 0.05);
   // drop resolution rather than frames
-  if (++frames > 90 && raw < 0.2) { slow = raw > 0.029 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 45 && scale > 0.66) { scale *= 0.84; slow = 0; quick = 0; resize(); }
+  if (++frames > 90 && raw < 0.2) { slow = raw > 0.0225 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 45 && scale > 0.66) { scale *= 0.84; slow = 0; quick = 0; resize(); }
     // and climb back after a passing hiccup, a limited number of times
     quick = raw < 0.019 ? quick + 1 : Math.max(0, quick - 4); if (quick > 260 && scale < 1 && climbs < 3) { scale = Math.min(1, scale / 0.84); quick = 0; climbs++; resize(); } }
 }

@@ -44,5 +44,5 @@ main { height: 760vh; }
   .meter { font-size: 44px; margin: 10px 0 !important; }
   .cap::before { content: ""; position: absolute; z-index: -1; inset: -70px -40px -60px -40px; background: linear-gradient(transparent, rgba(7,5,5,.82) 42%); }
 }
-@media (max-height: 520px) { .cap { bottom: 14px; } .cap h1, .cap h2 { font-size: 20px; } .meter { font-size: 34px; margin: 6px 0 !important; } .cap p { font-size: 14px; margin-bottom: 5px; } }
+@media (max-height: 520px) { .cap { bottom: 14px; } .cap h1, .cap h2 { font-size: 20px; } .cap .meter { font-size: 34px; margin: 6px 0 !important; } .cap p:not(.meter) { font-size: 14px; margin-bottom: 5px; } }
 @media (prefers-reduced-motion: reduce) { .cap, .act { transition-duration: .01s; } }
