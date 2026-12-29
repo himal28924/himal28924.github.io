@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e13">
+<title>Beumer internship · Himal Sharma</title>
+<meta name="description" content="Himal Sharma’s software internship at Beumer Group in Aarhus, as a small world you can walk through.">
+<link rel="canonical" href="https://himal28924.github.io/explosion/beumer/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://himal28924.github.io/explosion/beumer/">
+<meta property="og:title" content="Beumer internship · Himal Sharma">
+<meta property="og:description" content="Himal Sharma’s software internship at Beumer Group in Aarhus, as a small world you can walk through.">
+<meta property="og:image" content="https://himal28924.github.io/explosion/preview.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23ff7a2e%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../worlds.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body class="loading beumer">
+<div class="fallback" id="fallback" hidden>
+  <p>In spring 2023 I was a software engineering intern at Beumer Group in Aarhus, Denmark.</p>
+  <p>Write to me at <a href="mailto:himal28925@gmail.com">himal28925@gmail.com</a>, or find me on <a href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a> and <a href="https://github.com/himal28924">GitHub</a>.</p>
+  <p>The 3D version couldn’t load here. <a href="">Try again</a> or <a href="../../">go to my portfolio</a>.</p>
+</div>
+<div class="load" id="load">Opening the world…</div>
+<script>
+function loadFailed() { if (!document.body.classList.contains('loading')) return; document.getElementById('fallback').hidden = false; document.body.classList.remove('loading'); }
+addEventListener('error', loadFailed); addEventListener('unhandledrejection', loadFailed);
+</script>
+<script type="module">import { start } from '../js/shell.js'; start('beumer');</script>
+</body>
+</html>
