@@ -50,7 +50,7 @@ function buildUi() {
   mute.addEventListener('click', () => { const m = mute.getAttribute('aria-pressed') !== 'true'; mute.setAttribute('aria-pressed', String(m)); mute.textContent = m ? 'Sound off' : 'Sound on'; snd.start(); snd.setMuted(m); });
   bar.append(skip, map, mute); root.append(bar);
   const say = el('section', 'say'); say.setAttribute('aria-live', 'polite'); root.append(say);
-  const foot = el('div', 'wfoot'); const next = el('button', 'act ghost', 'Next stop'); next.type = 'button'; next.addEventListener('click', () => { snd.start(); walkNext(); });
+  const foot = el('div', 'wfoot'); const next = el('button', 'act ghost', 'Next stop'); next.type = 'button'; next.addEventListener('click', () => { snd.start(); next.blur(); walkNext(); });
   const dots = el('div', 'dots'); foot.append(dots, next); root.append(foot);
   const hint = el('p', 'whint'); root.append(hint);
   document.body.append(root); ui = { root, bar, map, say, next, dots, hint, shown: null };
@@ -113,7 +113,7 @@ function walkNext() {
 function enter(s) { active = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; }
 function leave() { if (!active) return; const s = active; active = null; s.left = true; if (grab) { grab = null; } if (s.leave) s.leave(); say(null, ''); drawDots(); }
 function drawDots() {
-  ui.dots.replaceChildren(...stations.map((s) => { const b = el('button', s === active ? 'on' : s.seen ? 'seen' : ''); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.addEventListener('click', () => { if (s === active) return; if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; }); return b; }));
+  ui.dots.replaceChildren(...stations.map((s) => { const b = el('button', s === active ? 'on' : s.seen ? 'seen' : ''); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.addEventListener('click', () => { b.blur(); if (s === active) return; if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; }); return b; }));
   const all = stations.every((s) => s.seen); const nx = portals.find((p) => p.next); ui.next.textContent = all && nx ? nx.label : active || stations.some((s) => s.seen) ? 'Next stop' : 'Start here'; ui.next.classList.toggle('ghost', !!active);
 }
 function collide(p) {

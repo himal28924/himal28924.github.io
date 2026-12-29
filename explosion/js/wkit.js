@@ -67,14 +67,14 @@ export function sign(name, color) {
 }
 
 // ---------- the walking figure ----------
-/** a small cel-shaded Himal. look: { top, trousers, shoes, coat (true: a winter coat), pack (true: a backpack) } */
+/** a small cel-shaded Himal. look: { top, trousers, shoes, coat (true: a winter coat), pack (true: a backpack), beard (false: none) } */
 export function himal(look = {}) {
   const c = { skin: 0xb97a50, hair: 0x2a1f19, top: 0x2f5fa8, trousers: 0x2b2f3a, shoes: 0xf2f2ee, ...look }; const group = new THREE.Group(); const body = new THREE.Group(); group.add(body);
   const b = new Batch(); b.add(rbox(0.5, 0.58, 0.3, 0.12, 3), { p: [0, 1.02, 0], c: c.top }).add(rbox(0.44, 0.16, 0.27, 0.06), { p: [0, 0.74, 0], c: c.trousers }).add(cyl(0.09, 0.1, 0.12, 12), { p: [0, 1.34, 0], c: c.skin });
   if (c.coat) b.add(rbox(0.58, 0.52, 0.38, 0.14, 3), { p: [0, 0.98, 0], c: c.top }).add(ring(0.16, 0.07, 8, 18), { p: [0, 1.33, 0], r: [Math.PI / 2, 0, 0], c: 0xe8dcc6 }); if (c.pack) b.add(rbox(0.38, 0.46, 0.18, 0.07), { p: [0, 1.05, -0.24], c: c.pack === true ? 0xc8502c : c.pack });
   body.add(b.build()); const head = new THREE.Group(); head.position.y = 1.36; body.add(head); const h = new Batch();
   h.add(ball(0.25, 20, 14), { p: [0, 0.25, 0], s: [0.94, 1.08, 0.96], c: c.skin }).add(ball(0.262, 18, 12), { p: [0, 0.36, -0.045], s: [0.99, 0.82, 0.97], c: c.hair }).add(ball(0.2, 16, 10), { p: [-0.02, 0.47, 0.055], s: [1.08, 0.62, 0.95], r: [-0.18, 0, 0.1], c: c.hair }).add(ball(0.12, 12, 8), { p: [-0.09, 0.485, 0.15], s: [1.15, 0.62, 0.8], r: [0, 0, 0.2], c: c.hair }).add(ball(0.1, 12, 8), { p: [0.09, 0.47, 0.16], s: [1.15, 0.6, 0.8], r: [0, 0, -0.1], c: c.hair })
-    .add(ball(0.2, 16, 10), { p: [0, 0.105, 0.045], s: [0.98, 0.52, 0.98], c: 0x2a1e18 }).add(rbox(0.13, 0.028, 0.03, 0.012), { p: [0, 0.128, 0.238], c: 0x9c5a44 }).add(ball(0.035, 10, 8), { p: [0, 0.225, 0.245], c: 0xa96c45 });
+    .add(ball(0.2, 16, 10), { p: [0, 0.105, 0.045], s: [0.98, 0.52, 0.98], c: c.beard === false ? c.skin : 0x2a1e18 }).add(rbox(0.13, 0.028, 0.03, 0.012), { p: [0, 0.128, 0.238], c: 0x9c5a44 }).add(ball(0.035, 10, 8), { p: [0, 0.225, 0.245], c: 0xa96c45 });
   for (const s of [-1, 1]) h.add(ball(0.05, 10, 8), { p: [s * 0.24, 0.23, 0], s: [0.6, 1, 0.8], c: c.skin }).add(ball(0.032, 10, 8), { p: [s * 0.088, 0.285, 0.214], s: [0.8, 1.25, 0.5], c: 0x14100e }).add(rbox(0.095, 0.026, 0.03, 0.01), { p: [s * 0.09, 0.355, 0.218], r: [0, 0, s * -0.08], c: c.hair });
   head.add(h.build()); const limbs = [];
   for (const s of [-1, 1]) { const leg = new THREE.Group(); leg.position.set(s * 0.115, 0.7, 0); leg.add(new Batch().add(cyl(0.095, 0.085, 0.6, 12), { p: [0, -0.3, 0], c: c.trousers }).add(rbox(0.17, 0.11, 0.3, 0.05), { p: [0, -0.64, 0.05], c: c.shoes }).build()); const arm = new THREE.Group(); arm.position.set(s * 0.3, 1.24, 0); arm.add(new Batch().add(ball(0.082, 12, 8), { c: c.top }).add(cyl(0.078, 0.062, 0.48, 12), { p: [s * 0.025, -0.23, 0], r: [0, 0, s * 0.09], c: c.top }).add(ball(0.072, 10, 8), { p: [s * 0.05, -0.5, 0], c: c.skin }).build()); body.add(leg, arm); limbs.push({ s, leg, arm }); }
