@@ -63,7 +63,7 @@ export class Sparks {
     const m = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, blending: THREE.AdditiveBlending, depthWrite: true,
       vertexShader: `attribute vec3 aP, aT; attribute vec2 aK; uniform vec2 uRes; varying vec2 vP; varying float vH, vA;
         void main(){ vec4 a = viewMatrix * vec4(aP - aT, 1.), b = viewMatrix * vec4(aP + aT, 1.); vP = position.xy; vH = aK.y; vec4 c = position.x < 0. ? a : b; vec4 A = projectionMatrix * a, B = projectionMatrix * b; vec2 d = (B.xy / max(B.w, .01) - A.xy / max(A.w, .01)) * uRes; float L = length(d); d = L > .5 ? d / L : vec2(1., 0.); vec2 nr = vec2(-d.y, d.x);
-          vec4 C = projectionMatrix * c; float px = aK.x * projectionMatrix[1][1] * uRes.y * .5 / max(C.w, .05); vA = min(1., px / 1.1); px = max(px, 1.1); C.xy += (nr * position.y + d * position.x) * px * 2. / uRes * C.w; if (min(a.z, b.z) > -.0 || max(-a.z, -b.z) < .25) C = vec4(2., 2., 2., 1.); gl_Position = C; }`,
+          vec4 C = projectionMatrix * c; float px = aK.x * projectionMatrix[1][1] * uRes.y * .5 / max(C.w, .05); vA = min(1., px / 1.1) * smoothstep(1.1, 2.9, -c.z); px = max(px, 1.1); C.xy += (nr * position.y + d * position.x) * px * 2. / uRes * C.w; if (min(a.z, b.z) > -.0 || max(-a.z, -b.z) < .25) C = vec4(2., 2., 2., 1.); gl_Position = C; }`,
       fragmentShader: `varying vec2 vP; varying float vH, vA; uniform float uI; void main(){ float e = 1. - abs(vP.y); float al = e * smoothstep(-1., .7, vP.x) * (1. - smoothstep(.8, 1., vP.x)); if (al * vH < .02) discard; vec3 c = mix(vec3(1., .17, .015), vec3(1., .62, .22), smoothstep(.3, 1.4, vH)); gl_FragColor = vec4(c * al * vH * vH * 9. * uI * vA, 1.); }` });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.next = 0;
   }
