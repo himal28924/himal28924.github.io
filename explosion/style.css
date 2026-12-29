@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html { background: var(--dark); color-scheme: dark; scrollbar-color: #4a3426 #070505; }
 body { margin: 0; color: var(--ink); font: 400 17px/1.5 Archivo, 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; overflow-x: hidden; }
-main { height: 2180vh; }
+main { height: 3390vh; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #stage.can-grab { cursor: grab; } #stage.grabbing { cursor: grabbing; }
 .veil { position: fixed; inset: 0; background: var(--dark); opacity: 0; pointer-events: none; transition: opacity .35s; }
@@ -37,6 +37,8 @@ main { height: 2180vh; }
 #cap-end, #cap-try, #cap-rebuild { --ember: #2ee6cf; } #cap-end .act:not(.ghost), #cap-try .act { color: #021a17; } #cap-end .act:not(.ghost):hover, #cap-try .act:hover { background: #7cf5e5; }
 .after { display: none; } .fixed .after { display: block; } .fixed .before { display: none; }
 
+.mem h2 { margin-bottom: 10px; } .mem .after { font-size: 1.16em; font-weight: 600; color: #ffd9ae; } .act.first { margin-left: 0; } #state-play:empty { display: none; }
+#cap-laptop.fixed .before:not(button), #cap-yard.fixed .before:not(button), #cap-phone.fixed .before:not(button) { display: block; }
 .tag { position: fixed; z-index: 3; left: 0; top: 0; padding: 7px 12px; background: rgba(12,7,4,.82); color: var(--ink); font-weight: 600; font-size: 15px; border-radius: 4px; pointer-events: none; opacity: 0; transition: opacity .3s; white-space: nowrap; }
 .tag.on { opacity: 1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

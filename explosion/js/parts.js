@@ -499,12 +499,12 @@ export function smallKinds() {
   }
   for (let k = 0; k < 3; k++) { const P = new Part('pcbbit', 'board', 0.9); const r = rng(400 + k); const g = boardGeo(shardPts(r, 7, 0.24, 1, 0.75), 0.03, 1.4, 1.2); const uv = g.attributes.uv; const ou = r(); const ov = r(); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.6 + ou * 0.4, uv.getY(i) * 0.6 + ov * 0.4);
     P.add(k === 1 ? B.psu : B.main, g); addSMD(P, 0.02, 0.02, 0.015, true, 1); addSMD(P, -0.07, -0.03, 0.015, false, 0); if (k === 0) addCap(P, 0.06, -0.06, 0.015, { r: 0.035, h: 0.11, seg: 14 }); add(P, 9); }
-  for (let k = 0; k < 3; k++) { const P = new Part('casebit', 'plastic', 0.7); const r = rng(500 + k); const c = 0x9d8f70; const pts = shardPts(r, 13, 0.24, 1.15, 0.72); P.add(M.plastic, extrude(poly(pts), 0.024, 0.004, 1), { c });
+  for (let k = 0; k < 3; k++) { const P = new Part('casebit', 'plastic', 0.7); const r = rng(500 + k); const c = [0x5f5440, 0x6e6148, 0x4b4436][k]; const pts = shardPts(r, 13, 0.24, 1.15, 0.72); P.add(M.plastic, extrude(poly(pts), 0.034, 0.009, 1, 3), { c });
     P.add(M.plastic, rbox(0.22, 0.012, 0.055, 0.003, 1), { p: [0, 0.03, -0.035], r: [0, 0, r.range(-0.4, 0.4)], c }); if (k !== 1) { P.add(M.plastic, lathe([[0.034, 0], [0.034, 0.08], [0.017, 0.08], [0.017, 0.02], [0, 0.02]], 18), { p: [0.03, -0.045, -0.01], r: [-PI / 2, 0, 0], c }); }
     if (k === 1) for (let i = 0; i < 4; i++) P.add(M.ferrite, rbox(0.15, 0.014, 0.003, 0.001, 1), { p: [0, -0.05 + i * 0.032, 0.0125] }); add(P, 7); }
   for (let k = 0; k < 4; k++) { const P = new Part('glass', 'glass', 0.9); const r = rng(600 + k); const L = r.range(0.2, 0.42); const w = L * r.range(0.26, 0.5); // long splinters with a ground, uneven edge
     const o = [[-L, r.range(-0.2, 0.2) * w], [-L * 0.45, -w * r.range(0.4, 0.8)], [L * 0.1, -w * r.range(0.7, 1)], [L * 0.62, -w * 0.5], [L * r.range(0.7, 1), r.range(-0.1, 0.4) * w], [L * 0.3, w * r.range(0.4, 0.9)], [-L * 0.4, w * r.range(0.25, 0.6)]];
-    P.add(glassMat, extrude(poly(o), 0.034, 0.013, 1, 2)); add(P, 13, { glass: true }); }
+    P.add(glassMat, (() => { const g = extrude(poly(o), 0.02, 0.008, 1, 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + p.getX(i) * p.getX(i) * 0.16); g.computeVertexNormals(); return g; })()); add(P, 10, { glass: true }); }
   return out;
 }
 

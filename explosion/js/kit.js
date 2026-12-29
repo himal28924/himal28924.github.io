@@ -164,8 +164,8 @@ export const glassMat = new THREE.MeshPhysicalMaterial({
 // clear in the middle, bright where it turns away or catches a light: that is what reads as glass
 glassMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
   { float nv = abs(dot(normalize(normal), normalize(vViewPosition))); float fr = pow(1. - nv, 2.2);
-    outgoingLight = outgoingLight * 1.5 + vec3(.34, .42, .36) * fr * .55 + vec3(1., .42, .12) * pow(fr, 3.) * .8;
-    diffuseColor.a = clamp(.07 + fr * .62 + dot(outgoingLight, vec3(.4)), 0., .96); }
+    outgoingLight = min(outgoingLight * .8, vec3(1.6)) + vec3(.2, .3, .26) * fr * .5 + vec3(1., .42, .12) * pow(fr, 3.) * .7;
+    diffuseColor.a = clamp(.035 + fr * .5 + min(.3, dot(outgoingLight, vec3(.16))), 0., .85); }
   #include <opaque_fragment>`); };
 
 // ---------- part builder ----------

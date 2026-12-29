@@ -4,8 +4,10 @@ const NOISE = Float32Array.from({ length: 48000 * 4 }, () => Math.random() * 2 -
 const IR = [0, 1].map((c) => { const len = 48000 * 2.6 | 0; const d = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += (NOISE[(i + c * 60000) % NOISE.length] - lp) * (0.55 - 0.45 * t); const q = 1 - t; d[i] = lp * q * q * q; } return d; });
 let ctx, master, verb, dry, hum, buzz, muted = false;
 const last = {};
-export function start() {
-  if (ctx) { if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); return; }
+let woke = false;
+export function start() { if (!ctx) build(); if (!ctx) return; woke = true; if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); }
+function build() {
+  if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; master.connect(comp).connect(ctx.destination);
@@ -40,7 +42,7 @@ export function hit(kind, v = 0.5, size = 0.3, t0 = 0) {
   else { modes((kind === 'board' ? 640 : 420) * Math.pow(p, 0.5) * j, [[1, 0.6, 0.07], [2.4, 0.3, 0.045], [4.7, 0.14, 0.03]], v * 0.4, t0); burst(v * 0.14, 0.025, 'bandpass', 2200, 1500, 1, t0); }
 }
 export function boom() {
-  if (!ctx) return;
+  if (!ctx || ctx.state !== 'running') return;
   const o = ctx.createOscillator(); const t = env(o, 1.1, 0.004, 1.5, [dry]); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(26, t + 0.9);
   burst(1.3, 0.09, 'highpass', 5000, 900); burst(1.2, 1.5, 'lowpass', 6500, 90, 0.4); burst(0.5, 0.5, 'bandpass', 1800, 300, 0.6);
   for (let i = 0; i < 16; i++) hit(['metal', 'glass', 'tiny', 'metal', 'heavy'][i % 5], 0.5, 0.15 + Math.random() * 0.7, 0.04 + Math.random() * 0.5);
@@ -55,7 +57,7 @@ export function click() { if (live()) { burst(0.5, 0.02, 'bandpass', 3200, 2400,
 export function tick(up) { if (live()) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = up ? 1180 : 520; env(o, 0.07, 0.002, 0.08); } }
 export function fixed() { if (live()) [523.25, 783.99, 1046.5, 1567.98].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; env(o, 0.1, 0.004, 0.9, [dry, verb], 0.06 + i * 0.045); }); }
 export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.03); }
-document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+document.addEventListener('visibilitychange', () => { if (ctx && woke) document.hidden ? ctx.suspend() : ctx.resume(); });
 /** a guarded "no": two short low notes */
 export function denied() { if (live()) [196, 147].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; env(o, 0.2, 0.004, 0.16, [dry, verb], i * 0.09); }); }
 const sweep = (a, b, d, v) => { if (!live()) return; const o = ctx.createOscillator(); o.type = 'sawtooth'; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const t = ctx.currentTime; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + d); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.1); o.connect(f).connect(g); g.connect(dry); g.connect(verb); o.start(t); o.stop(t + d + 0.15); };
@@ -63,3 +65,27 @@ export function powerDown() { sweep(170, 28, 1.3, 0.13); } export function power
 /** the second try: a deep thump and a clean ring, nothing breaks */
 export function shock() { if (!ctx || muted) return; const o = ctx.createOscillator(); const t = env(o, 0.9, 0.004, 1.2, [dry]); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.7); burst(0.6, 0.9, 'lowpass', 3000, 90, 0.4); [261.6, 392, 523.3, 784].forEach((f, i) => { const q = ctx.createOscillator(); q.frequency.value = f; env(q, 0.13, 0.01, 2.6, [dry, verb], 0.03 * i); }); }
 export function calm(v) { ramp(hum, v ? 0.34 : 0, 0.8); }
+// ---------- the memories ----------
+export function paper(v = 0.5) { if (live()) { burst(v * 0.25, 0.09, 'highpass', 2600, 5200, 0.6); burst(v * 0.14, 0.12, 'bandpass', 1500, 3000, 0.8, 0.05); } }
+export function fly() { if (live()) { burst(0.16, 1.1, 'bandpass', 500, 3400, 2.2); [659.3, 830.6, 987.8].forEach((f, i) => { const o = ctx.createOscillator(); o.frequency.value = f; env(o, 0.05, 0.02, 0.5, [verb], i * 0.22); }); } }
+export function arrive() { if (live()) [880, 1318.5].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; env(o, 0.13, 0.004, 0.6, [dry, verb], i * 0.12); }); }
+const SHARE = [392, 440, 523.25, 587.33, 659.25, 587.33, 783.99, 880];
+/** one key-tone per phone that receives the song: together they make a little phrase */
+export function key(i) { if (live()) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = SHARE[i % SHARE.length]; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; const g = ctx.createGain(); const t = ctx.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); o.connect(f).connect(g); g.connect(dry); g.connect(verb); o.start(t); o.stop(t + 0.3); } }
+/** automatic door on its rail */
+export function slide(open) { if (live()) { burst(0.22, 0.75, 'bandpass', open ? 260 : 520, open ? 620 : 240, 1.6); burst(0.3, 0.05, 'lowpass', 500, 180, 0.8, 0.72); if (open) [784, 659.3].forEach((f, i) => { const o = ctx.createOscillator(); o.frequency.value = f; env(o, 0.09, 0.006, 0.7, [verb], i * 0.24); }); } }
+export function wind() { if (live()) { const s = noiseSrc(4); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3.2; const t = ctx.currentTime; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(760, t + 1.2); f.frequency.linearRampToValueAtTime(420, t + 2.2); f.frequency.linearRampToValueAtTime(240, t + 3.8); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 1); g.gain.linearRampToValueAtTime(0.35, t + 2.6); g.gain.linearRampToValueAtTime(0.0001, t + 3.9); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 4); } }
+export function thunk() { if (live()) { modes(120, [[1, 1, 0.3], [2.4, 0.5, 0.18], [5.1, 0.25, 0.08]], 0.6); burst(0.6, 0.06, 'lowpass', 1600, 300); burst(0.3, 0.03, 'bandpass', 2600, 1800, 2, 0.22); const o = ctx.createOscillator(); const t = env(o, 0.6, 0.004, 0.8, [dry]); o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.5); } }
+/** opens the sound engine while the page loads, so the first poke does not stall on it */
+export function prepare() { try { build(); } catch (e) { ctx = null; } }
+/** a ball being hit: 0 table tennis, 1 shuttlecock, 2 volleyball */
+export function bat(k) { if (!live()) return; if (k === 0) { modes(1250, [[1, 0.6, 0.05], [2.3, 0.3, 0.03]], 0.45); burst(0.2, 0.02, 'bandpass', 3000, 2400, 2); } else if (k === 1) { burst(0.35, 0.05, 'bandpass', 1900, 900, 1.6); burst(0.12, 0.25, 'highpass', 2500, 4500, 0.7, 0.03); } else { modes(150, [[1, 1, 0.16], [2.1, 0.4, 0.08]], 0.6); burst(0.35, 0.05, 'lowpass', 1200, 250); } }
+// four small ringtones, written for this page: [semitones from A4, beats]
+const TUNES = [
+  { bpm: 420, wave: 'square', cut: 2400, v: 0.06, n: [[7, 1], [3, 1], [7, 1], [3, 1], [7, 1], [3, 1], [7, 1], [3, 1], [null, 3], [7, 1], [3, 1], [7, 1], [3, 1], [7, 1], [3, 1], [7, 1], [3, 1]] },
+  { bpm: 300, wave: 'triangle', cut: 5000, v: 0.15, n: [[0, 1], [3, 1], [5, 1], [7, 2], [5, 1], [10, 2], [7, 1], [5, 1], [3, 2], [5, 1], [0, 3]] },
+  { bpm: 360, wave: 'square', cut: 1900, v: 0.065, n: [[-5, 1], [2, 1], [-1, 1], [2, 1], [4, 2], [2, 1], [6, 1], [9, 2], [6, 1], [4, 1], [2, 3]] },
+  { bpm: 260, wave: 'sine', cut: 6000, v: 0.17, n: [[12, 1], [7, 1], [9, 1], [4, 2], [5, 1], [9, 1], [7, 1], [null, 1], [12, 1], [14, 1], [12, 3]] }];
+let ringBus;
+/** plays one tune and returns how long it lasts, in seconds */
+export function ringtone(i) { const T = TUNES[i % TUNES.length]; const beat = 60 / T.bpm; const len = T.n.reduce((a, [, b]) => a + b, 0) * beat; if (!live()) return len; if (ringBus) ringBus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); ringBus = ctx.createGain(); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = T.cut; f.connect(ringBus); ringBus.connect(dry); ringBus.connect(verb); let t = 0.02; for (const [n, b] of T.n) { if (n !== null) for (const [m, g] of [[1, 1], [2, 0.18]]) { const o = ctx.createOscillator(); o.type = T.wave; o.frequency.value = 440 * Math.pow(2, n / 12) * m; env(o, T.v * g, 0.005, b * beat * 0.95, [f], t); } t += b * beat; } return len; }

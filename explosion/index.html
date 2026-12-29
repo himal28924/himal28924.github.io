@@ -31,14 +31,24 @@
   <section class="cap" id="cap-intro">
     <p class="place">Purtighat, Gulmi, Nepal</p>
     <h1>Our PC broke. The repair shop was a day’s ride away. So I opened it.</h1>
-    <p class="how" id="how-intro">Drag the screwdriver into the power supply.</p>
+    <p class="how" id="how-intro">Drag the screwdriver into the power supply. Our first landline is on the desk too: changing the ringtone was my job.</p>
     <button class="act" id="poke" type="button">Poke it</button>
+    <button class="act ghost" id="ring" type="button">Change the ringtone</button>
   </section>
 
   <section class="cap" id="cap-freeze">
     <h2>The main switch saved the day.</h2>
     <p>The kid who blew things up now builds things that don’t.</p>
     <p class="how" id="how-freeze">Everything here is loose. Grab it, spin it, flick it. Or keep scrolling.</p>
+    <p class="status" id="state-play" role="status"></p>
+    <button class="act ghost first" id="hit" type="button">Hit a ball</button>
+  </section>
+
+  <section class="cap mem" id="cap-laptop">
+    <h2>Half of Dad’s laptop screen was dead.</h2>
+    <p class="before">So I moved every window to the half that worked: Windows key and arrow.</p>
+    <p class="after">I still find a way around the problem.</p>
+    <button class="act before" id="do-laptop" type="button">Snap the window</button>
   </section>
 
   <section class="cap" id="cap-nic">
@@ -49,12 +59,26 @@
     <button class="act before" id="fix" type="button">Move the jumper</button>
   </section>
 
+  <section class="cap mem" id="cap-photo">
+    <h2>Many of our neighbours had children working abroad.</h2>
+    <p class="before">I helped them call, email and send photos, often for free.</p>
+    <p class="after">Sent, all the way from the village.</p>
+    <button class="act before" id="do-photo" type="button">Send the photo</button>
+  </section>
+
   <section class="cap" id="cap-drive">
     <h2>Updating a clinical device without breaking it</h2>
-    <p>A bad update or a power cut must never leave a clinic’s device broken. I designed and built an update service that checks the signature first and saves its progress at every step.</p>
+    <p>A power cut must never leave a clinic’s device broken. I designed an update service for that and named it Hulaki, Nepali for postman. It checks the signature first and saves its progress at every step.</p>
     <p class="bar4" aria-hidden="true"><i></i><i></i><i></i><i></i></p>
     <p class="status" id="state-drive">Step 1 of 4: Find the USB package</p>
     <button class="act" id="cut" type="button">Cut the power</button>
+  </section>
+
+  <section class="cap mem" id="cap-phone">
+    <h2>In class 10 I took Dad’s phone to school.</h2>
+    <p class="before">I had filled it with songs and games to share.</p>
+    <p class="after">Now I build the permissions.</p>
+    <button class="act before" id="do-phone" type="button">Share with everyone</button>
   </section>
 
   <section class="cap" id="cap-lock">
@@ -64,12 +88,32 @@
     <button class="act" id="fake" type="button">Throw a fake request</button>
   </section>
 
+  <section class="cap mem" id="cap-yard">
+    <h2>We started a recycling business in Butwal. Then the drivers sold to other buyers.</h2>
+    <p class="before">I planned it again around cardboard and plastic.</p>
+    <p class="after">It survived. One part fails, the rest keeps running.</p>
+    <button class="act before" id="do-yard" type="button">Switch to cardboard and plastic</button>
+  </section>
+
   <section class="cap" id="cap-city">
     <h2>Deployments that can’t take a live clinic down</h2>
     <p>I was the main developer of the platform behind these clinic sites. Settings lock once a site is live, and a bulk redeploy needs a person’s approval.</p>
     <p class="status" id="state-city">Site F failed to deploy. Nothing retries by itself.</p>
     <button class="act" id="approve" type="button">Approve redeploy</button>
     <button class="act ghost" id="change" type="button">Change a live site</button>
+  </section>
+
+  <section class="cap mem" id="cap-door">
+    <h2>February 2021. I landed in Denmark.</h2>
+    <p class="before">Time to step outside the airport.</p>
+    <p class="after">I felt the cold and went straight back inside.</p>
+    <button class="act before" id="do-door" type="button">Open the door</button>
+  </section>
+
+  <section class="cap mem" id="cap-allin">
+    <h2>I quit my warehouse job to look for an internship.</h2>
+    <p>“If it succeeds, I succeed. If it fails, I can always go back to where I was.”</p>
+    <button class="act" id="do-allin" type="button">Go all in</button>
   </section>
 
   <section class="cap" id="cap-rebuild">
