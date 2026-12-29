@@ -8,7 +8,7 @@ const mono = (px) => MONO.replace('{}', px);
 
 // ---------- circuit board textures ----------
 /** draws the same layout twice: once in colour, once as roughness/metalness */
-function pcbTexture(w, h, seed, o = {}) {
+export function pcbTexture(w, h, seed, o = {}) {
   const pal = o.brown
     ? { mask: '#5b3f22', trace: '#6f4d29', pad: '#c9c3b6', silk: '#e9dcc0', hole: '#120b06' }
     : { mask: '#1d3a22', trace: '#2d5530', pad: '#d9c48c', silk: '#dfe5d8', hole: '#070b07' };
@@ -54,7 +54,7 @@ function pcbTexture(w, h, seed, o = {}) {
   return { map: tex(paint(pal)), roughnessMap: surfTex, metalnessMap: surfTex };
 }
 let boardMats;
-function boards() {
+export function boards() {
   if (boardMats) return boardMats;
   const mk = (t, g) => mat({ ...t, roughness: 1, metalness: 1 }, g);
   boardMats = {
@@ -65,7 +65,7 @@ function boards() {
   return boardMats;
 }
 /** a board from an outline, with planar uv so the printed layout lands on the big faces */
-function boardGeo(pts, th, W, H, holes = [], bevel = 0.004) {
+export function boardGeo(pts, th, W, H, holes = [], bevel = 0.004) {
   const s = poly(pts); s.holes.push(...holes);
   const g = flatGeo(extrude(s, th, bevel, 12, 1)); const p = g.attributes.position; const uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / W + 0.5, p.getY(i) / H + 0.5);
@@ -73,7 +73,7 @@ function boardGeo(pts, th, W, H, holes = [], bevel = 0.004) {
 }
 
 // ---------- small components, added into a part ----------
-function addCap(P, x, y, z, o = {}) {
+export function addCap(P, x, y, z, o = {}) {
   const r = o.r || 0.07; const h = o.h || 0.2; const c = o.c ?? 0x15161c; const rot = o.rot || [PI / 2, 0, 0];
   const at = (dy) => { const v = new THREE.Vector3(0, dy, 0).applyEuler(new THREE.Euler(...rot)); return [x + v.x, y + v.y, z + v.z]; };
   P.add(M.gloss, lathe([[0, 0], [r * 0.9, 0], [r, h * 0.02], [r, h * 0.08], [r * 0.93, h * 0.12], [r * 0.93, h * 0.15], [r, h * 0.19], [r, h * 0.97], [r * 0.95, h], [r * 0.82, h]], o.seg || 24), { p: at(0), r: rot, c });
@@ -87,7 +87,7 @@ function addCap(P, x, y, z, o = {}) {
   }
   P.add(M.gloss, new THREE.CylinderGeometry(r * 1.012, r * 1.012, h * 0.76, 6, 1, true, 0.2, 0.62), { p: at(h * 0.58), r: rot, c: 0xb9b2a4 });
 }
-function chipLabel(lines, w, h, o = {}) {
+export function chipLabel(lines, w, h, o = {}) {
   return decal(w, h, o.px || 420, (g, W, H) => {
     g.fillStyle = 'rgba(205,205,198,.78)'; g.textAlign = 'center';
     lines.forEach((l, i) => { g.font = mono(Math.round(H * (o.size || 0.2))); g.fillText(l, W / 2, H * (0.36 + i * 0.26)); });
@@ -95,7 +95,7 @@ function chipLabel(lines, w, h, o = {}) {
   }, o);
 }
 /** quad flat pack with gull-wing legs */
-function addQFP(P, x, y, z, s, lines, legs = 18) {
+export function addQFP(P, x, y, z, s, lines, legs = 18) {
   P.add(M.plastic, rbox(s, s, 0.075, 0.014, 2), { p: [x, y, z + 0.055], c: 0x131314 });
   const n = legs; const pitch = (s * 0.9) / n; const lw = pitch * 0.45;
   const leg = extrude(poly([[0, 0.05], [0.028, 0.05], [0.05, 0.006], [0.085, 0.006], [0.085, 0], [0.044, 0], [0.024, 0.043], [0, 0.043]]), lw, 0, 1);
@@ -108,7 +108,7 @@ function addQFP(P, x, y, z, s, lines, legs = 18) {
   }
   if (lines) P.mesh(chipLabel(lines, s * 0.86, s * 0.86, { p: [x, y, z + 0.0945], size: 0.13 }));
 }
-function dipGeos(P, x, y, z, w, d, rz = 0) {
+export function dipGeos(P, x, y, z, w, d, rz = 0) {
   const ca = Math.cos(rz); const sa = Math.sin(rz); const at = (a, b, c) => [x + a * ca - b * sa, y + a * sa + b * ca, z + c];
   P.add(M.plastic, rbox(w, d, 0.09, 0.016, 2), { p: at(0, 0, 0.09), r: [0, 0, rz], c: 0x161616 });
   P.add(M.ferrite, cyl(0.022, 0.022, 0.004, 14), { p: at(-w / 2 + 0.04, 0, 0.1345), r: [PI / 2, 0, 0] });
@@ -119,12 +119,12 @@ function dipGeos(P, x, y, z, w, d, rz = 0) {
     P.add(M.steelClean, box(0.026, 0.01, 0.13), { p: at(lx, s * (d / 2 + 0.028), 0.045), r: [0, 0, rz] });
   }
 }
-function addSMD(P, x, y, z, v, kind = 0) {
+export function addSMD(P, x, y, z, v, kind = 0) {
   const c = kind ? 0x1a1a1c : 0x9a7a58; const w = 0.05; const l = 0.075;
   P.add(M.plastic, rbox(v ? w : l * 0.6, v ? l * 0.6 : w, 0.032, 0.004, 1), { p: [x, y, z + 0.016], c });
   for (const s of [-1, 1]) P.add(M.steelClean, rbox(v ? w * 1.02 : l * 0.24, v ? l * 0.24 : w * 1.02, 0.034, 0.005, 1), { p: [x + (v ? 0 : s * l * 0.42), y + (v ? s * l * 0.42 : 0), z + 0.017] });
 }
-function torusCoil(P, o) {
+export function torusCoil(P, o) {
   const { R = 0.2, r = 0.075, turns = 26, wr = 0.017, p = [0, 0, 0], q = [0, 0, 0], core = 0x3b5a35, cover = 0.9 } = o;
   P.add(M.gloss, new THREE.TorusGeometry(R, r, 14, 48), { p, r: q, c: core });
   const pts = []; const N = turns * 12;
@@ -146,7 +146,7 @@ function addTransformer(P, x, y, z, s = 1) {
   for (let i = 0; i < 9; i++) P.add(M.copper, new THREE.TorusGeometry(0.16 * s, 0.012 * s, 6, 20), { p: at(0, 0, 0.405 + (i % 2) * 0.004), s: [0.34 + i * 0.05, 0.42 + i * 0.055, 1] });
   for (let i = 0; i < 5; i++) for (const k of [-1, 1]) P.add(M.steelClean, cyl(0.012 * s, 0.012 * s, 0.14 * s, 6), { p: at((i - 2) * 0.06, k * 0.17, -0.02), r: [PI / 2, 0, 0] });
 }
-function finBlock(w, h, d, fins, base = 0.06, th = 0.022, slope = 0) {
+export function finBlock(w, h, d, fins, base = 0.06, th = 0.022, slope = 0) {
   const pts = [[-w / 2, 0]]; const pitch = (w - th) / (fins - 1);
   for (let i = 0; i < fins; i++) { const x = -w / 2 + i * pitch; const top = h - slope * Math.abs(i / (fins - 1) - 0.5) * 2; pts.push([x, top], [x + th, top]); if (i < fins - 1) pts.push([x + th, base], [x + pitch, base]); }
   pts.push([w / 2, 0]);
@@ -303,7 +303,7 @@ export function motherboard(i) {
   } else if (i === 1) { // expansion slots
     slot(-0.56, 0.08, 1.0, 0xcfc8b6); slot(-0.56, -0.24, 1.0, 0xcfc8b6); slot(-0.56, -0.56, 1.0, 0xcfc8b6); slot(-0.5, -0.92, 0.9, 0x1a1817);
   } else { // chipset
-    used.push([0.62, 0.02, 0.24, 0.24]); P.add(M.alu, finBlock(0.44, 0.17, 0.44, 11, 0.04, 0.014), { p: [0.62, 0.02, z], r: [PI / 2, 0, 0] });
+    used.push([0.62, 0.02, 0.24, 0.24]); for (let k = 0; k < 4; k++) P.add(M.alu, finBlock(0.44, 0.17, 0.09, 11, 0.04, 0.014), { p: [0.62, -0.155 + k * 0.116, z], r: [PI / 2, 0, 0] }); P.add(M.alu, rbox(0.46, 0.46, 0.04, 0.006), { p: [0.62, 0.02, z + 0.02] }); P.add(M.steelClean, wire([[0.36, -0.24, z + 0.02], [0.42, -0.18, z + 0.11], [0.62, 0.02, z + 0.1], [0.82, 0.22, z + 0.11], [0.88, 0.28, z + 0.02]], 0.01, 24));
     addQFP(P, 0.6, -0.62, z, 0.4, ['CHIPSET', 'I/O HUB'], 20); used.push([0.6, -0.62, 0.3, 0.3]);
     P.add(M.gloss, lathe([[0, 0.05], [0.11, 0.05], [0.115, 0.03], [0.115, 0]], 32), { p: [1.02, -0.5, z], r: [PI / 2, 0, 0], c: 0x111111 }); P.add(M.chrome, lathe([[0, 0.06], [0.09, 0.06], [0.098, 0.05]], 32), { p: [1.02, -0.5, z], r: [PI / 2, 0, 0] }); used.push([1.02, -0.5, 0.13, 0.13]);
     for (let k = 0; k < 2; k++) { const hy = -0.98 - k * 0.18; P.add(M.plastic, rbox(0.86, 0.12, 0.13, 0.01, 1), { p: [0.72, hy, z + 0.065], c: k ? 0x161616 : 0x2b3c6a }); for (let n = 0; n < 20; n++) for (const s of [-1, 1]) P.add(M.gold, box(0.012, 0.012, 0.1), { p: [0.34 + n * 0.04, hy + s * 0.02, z + 0.09] }); used.push([0.72, hy, 0.44, 0.08]); }
@@ -325,24 +325,37 @@ export function ram() {
   P.mesh(decal(0.5, 0.15, 900, (g, W, H) => { g.fillStyle = '#d6d2c6'; g.fillRect(0, 0, W, H); g.fillStyle = '#222'; g.font = `800 ${H * 0.3}px Archivo, Arial`; g.fillText('SDRAM', W * 0.06, H * 0.36); for (let i = 0; i < 60; i++) g.fillRect(W * (0.06 + i * 0.0145), H * 0.5, W * 0.0145 * (i * 7 % 3 ? 0.5 : 0.8), H * 0.34); }, { p: [0.1, 0.04, 0.0462] }));
   return P;
 }
+const tin = mat({ color: 0xc9c3b6, metalness: 0.82, roughness: 0.46 }, [0.9, 0.3, 0.0012, 0.05]); // tinned shielding: satin, so it never goes black
 export function cooler() {
-  const P = new Part('cooler', 'metal', 1.1);
-  P.add(M.alu, finBlock(0.84, 0.5, 0.8, 19, 0.09, 0.014, 0.05), { r: [PI / 2, 0, 0] });
-  P.add(M.steelClean, wire([[-0.5, 0.0, 0.04], [-0.46, 0.0, 0.18], [0, 0.0, 0.12], [0.46, 0.0, 0.18], [0.5, 0.0, 0.05]], 0.014, 26));
+  const P = new Part('cooler', 'metal', 1.1); const r = rng(61);
+  P.add(M.copper, rbox(0.8, 0.8, 0.06, 0.012), { p: [0, 0, -0.03] }); P.add(M.copper, rbox(0.44, 0.44, 0.05, 0.01), { p: [0, 0, -0.08] });
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 17; i++) { // rows of thin fins, a few of them knocked out of line
+    const bent = r() < 0.14 ? r.range(-0.3, 0.3) : r.range(-0.02, 0.02); const h = 0.4 - Math.abs(i - 8) * 0.008; const g = sheet({ w: 0.17, h, nx: 3, ny: 6, t: 0.011, deform: (q) => { const v = (q[1] + h / 2) / h; return [q[0], q[1], q[2] + bent * v * v * 0.22 + (v > 0.93 ? 0.008 : 0)]; } });
+    P.add(M.alu, g, { p: [-0.384 + i * 0.048, -0.31 + j * 0.206, h / 2], r: [PI / 2, PI / 2, 0] }); }
+  for (const x of [-0.21, 0.21]) P.add(M.copper, wire([[x, -0.36, 0.0], [x, -0.5, 0.05], [x, -0.51, 0.24], [x, -0.42, 0.29], [x, 0, 0.29], [x, 0.42, 0.29], [x, 0.51, 0.24], [x, 0.5, 0.05], [x, 0.36, 0.0]], 0.032, 60, 12));
+  P.add(M.steelClean, sheet({ w: 1.12, h: 0.1, nx: 40, ny: 3, t: 0.014, hole: (u) => u < 0.08 && u > 0.04, deform: (q) => [q[0], q[1], q[2] + 0.1 + Math.abs(q[0]) * 0.16 - (Math.abs(q[0]) > 0.46 ? (Math.abs(q[0]) - 0.46) * 3.2 : 0)] }), { p: [0, 0, 0] });
+  P.add(M.steelClean, wire([[0.5, -0.03, 0.12], [0.56, 0.0, 0.2], [0.58, 0.22, 0.24], [0.56, 0.36, 0.22]], 0.013, 18)); P.add(M.plastic, rbox(0.07, 0.16, 0.045, 0.016), { p: [0.565, 0.38, 0.225], c: 0x1b1b1c });
   return P;
 }
+/** cracked drive: platter and arm are separate so they can run again */
 export function hdd() {
   const P = new Part('drive', 'heavy', 1.8); const w = 1.0; const h = 1.45;
   const o = (a, b, c) => { const s = new THREE.Shape(); s.moveTo(-a + c, -b); s.lineTo(a - c, -b); s.absarc(a - c, -b + c, c, -PI / 2, 0); s.lineTo(a, b - c); s.absarc(a - c, b - c, c, 0, PI / 2); s.lineTo(-a + c, b); s.absarc(-a + c, b - c, c, PI / 2, PI); s.lineTo(-a, -b + c); s.absarc(-a + c, -b + c, c, PI, PI * 1.5); return s; };
   P.add(M.alu, extrude(o(w / 2, h / 2, 0.05), 0.1, 0.012), { p: [0, 0, -0.07] });
   const rim = o(w / 2, h / 2, 0.05); const hole = o(w / 2 - 0.05, h / 2 - 0.06, 0.09); rim.holes.push(new THREE.Path(hole.getPoints(8).reverse())); P.add(M.alu, extrude(rim, 0.16, 0.01), { p: [0, 0, 0.05] });
-  P.add(M.chrome, lathe([[0.1, 0.012], [0.415, 0.012], [0.42, 0.006], [0.42, -0.006], [0.1, -0.012]], 72), { p: [0, 0.24, 0.07], r: [PI / 2, 0, 0] });
+  { // top platter with a bite out of it and cracks running to the hub
+    const D = new Part('platter'); const pr = rng(19); const o = []; for (let i = 0; i <= 96; i++) { const a = (i / 96) * PI * 2; const d = a - 5.35; const k = Math.abs(d) < 0.36 ? 0.42 - (0.36 - Math.abs(d)) * 0.36 * (0.75 + pr() * 0.5) : 0.42; if (i < 96) o.push([Math.cos(a) * k, Math.sin(a) * k]); }
+    const sh = poly(o); sh.holes.push(circleHole(0, 0, 0.1)); P.platterMat = M.chrome.clone(); Object.assign(P.platterMat, { roughness: 0.2, onBeforeCompile: M.chrome.onBeforeCompile, customProgramCacheKey: M.chrome.customProgramCacheKey }); P.platterMat.color.set(0xb9b2a8); P.platterMat.userData = { g: { value: new THREE.Vector4(1.1, 0.35, 0.0002, 0.04) } };
+    D.add(P.platterMat, extrude(sh, 0.022, 0.004, 40, 1)); const crack = (a, r0, r1, sd) => { const q = rng(sd); let r1b = r0; let x = Math.cos(a) * r0; let y = Math.sin(a) * r0; while (r1b < r1) { r1b += q.range(0.03, 0.06); a += q.range(-0.17, 0.17); const nx = Math.cos(a) * Math.min(r1b, r1); const ny = Math.sin(a) * Math.min(r1b, r1); const L = Math.hypot(nx - x, ny - y); D.add(M.ferrite, box(L * 1.08, 0.0035 + (r1 - r1b) * 0.006, 0.003), { p: [(x + nx) / 2, (y + ny) / 2, 0.0115], r: [0, 0, Math.atan2(ny - y, nx - x)] }); x = nx; y = ny; } };
+    crack(5.35, 0.1, 0.3, 3); crack(5.2, 0.18, 0.4, 4); crack(5.6, 0.2, 0.4, 6); crack(2.2, 0.1, 0.42, 9); crack(3.9, 0.12, 0.33, 12); crack(0.7, 0.24, 0.42, 15);
+    P.platter = D.build(); P.platter.position.set(0, 0.24, 0.07); P.mesh(P.platter);
+    for (const [x, y, z, k, a] of [[0.36, 0.02, 0.24, 0.06, 0.4], [0.47, 0.12, 0.33, 0.04, 1.9], [0.3, -0.08, 0.36, 0.03, 2.8]]) P.add(P.platterMat, extrude(poly([[-1, -0.5], [0.4, -0.9], [1.1, 0.2], [0.2, 0.8]].map((q) => q.map((c) => c * k))), 0.012, 0.002, 1), { p: [x, y, z], r: [0.5 + a, 0.7, a] });
+  }
   P.add(M.chrome, lathe([[0.1, 0.012], [0.415, 0.012], [0.42, 0.006], [0.42, -0.006], [0.1, -0.012]], 72), { p: [0, 0.24, 0.02], r: [PI / 2, 0, 0] });
   P.add(M.steelClean, lathe([[0, 0.045], [0.1, 0.045], [0.11, 0.035], [0.11, 0]], 40), { p: [0, 0.24, 0.07], r: [PI / 2, 0, 0] });
   for (let i = 0; i < 6; i++) P.add(M.ferrite, cyl(0.013, 0.013, 0.01, 10), { p: [Math.cos(i * PI / 3) * 0.07, 0.24 + Math.sin(i * PI / 3) * 0.07, 0.115], r: [PI / 2, 0, 0] });
   const arm = poly([[-0.06, -0.06], [0.06, -0.06], [0.045, 0.1], [0.016, 0.52], [-0.016, 0.52], [-0.045, 0.1]]); arm.holes.push(circleHole(0, 0.13, 0.022), circleHole(0, 0.22, 0.018));
-  P.add(M.alu, extrude(arm, 0.02, 0.004), { p: [0.3, -0.42, 0.105], r: [0, 0, 0.42] }); P.add(M.steelClean, cyl(0.075, 0.075, 0.09, 28), { p: [0.3, -0.42, 0.09], r: [PI / 2, 0, 0] });
-  P.add(M.ferrite, box(0.03, 0.045, 0.012), { p: [0.09, 0.055, 0.094], r: [0, 0, 0.42] });
+  P.arm = new THREE.Group(); { const A = new Part('arm'); A.add(M.alu, extrude(arm, 0.02, 0.004)); A.add(M.ferrite, box(0.03, 0.045, 0.012), { p: [0, 0.52, -0.011] }); A.add(M.copper, box(0.006, 0.36, 0.003), { p: [0.012, 0.3, 0.0115] }); P.arm.add(A.build()); } P.arm.position.set(0.3, -0.42, 0.105); P.arm.rotation.z = 0.42; P.mesh(P.arm); P.add(M.steelClean, cyl(0.075, 0.075, 0.09, 28), { p: [0.3, -0.42, 0.09], r: [PI / 2, 0, 0] });
   P.add(M.chrome, extrude(poly([[-0.34, -0.2], [-0.05, -0.24], [0.06, -0.06], [-0.08, 0.06], [-0.32, 0.02]]), 0.05, 0.01), { p: [0.28, -0.46, 0.07] });
   P.add(M.copper, new THREE.TorusGeometry(0.075, 0.02, 8, 24), { p: [0.16, -0.5, 0.09], s: [1, 0.7, 1] });
   P.add(M.gloss, wire([[-0.4, -0.55, 0.05], [-0.25, -0.4, 0.13], [-0.05, -0.38, 0.12], [0.2, -0.42, 0.1]], 0.012, 24), { c: 0xa5571a });
@@ -393,7 +406,7 @@ export function bigCap() { const P = new Part('bigcap', 'plastic', 1); addCap(P,
     { geo: (() => { const g = new THREE.CylinderGeometry(0.1715, 0.1715, 0.22, 24, 1, true, 2.2, 1.9); g.rotateX(PI / 2); g.rotateZ(PI / 2); return g; })() }));
   return P; }
 export function sink() { const P = new Part('sink', 'metal', 1); const r = rng(8);
-  P.add(M.alu, finBlock(0.7, 0.28, 0.9, 10, 0.05, 0.02, 0.06)); for (let i = 0; i < 2; i++) { P.add(M.plastic, rbox(0.17, 0.05, 0.24, 0.01), { p: [-0.12 + i * 0.26, -0.03, r.range(-0.2, 0.2)], c: 0x121212 }); P.add(M.steelClean, cyl(0.035, 0.035, 0.03, 16), { p: [-0.12 + i * 0.26, -0.065, 0.02] }); }
+  for (let k = 0; k < 5; k++) P.add(M.alu, finBlock(0.7, k === 2 ? 0.2 : 0.28, 0.15, 10, 0.05, 0.016, 0.07), { p: [0, 0, -0.38 + k * 0.19] }); P.add(M.alu, rbox(0.94, 0.045, 0.92, 0.008), { p: [0, 0.022, 0] }); for (const s of [-1, 1]) for (const t of [-1, 1]) P.add(M.steelClean, lathe([[0, 0.032], [0.034, 0.028], [0.044, 0]], 18), { p: [s * 0.415, 0.045, t * 0.34] }); for (let i = 0; i < 2; i++) { P.add(M.plastic, rbox(0.17, 0.05, 0.24, 0.01), { p: [-0.12 + i * 0.26, -0.03, r.range(-0.2, 0.2)], c: 0x121212 }); P.add(M.steelClean, cyl(0.035, 0.035, 0.03, 16), { p: [-0.12 + i * 0.26, -0.065, 0.02] }); }
   return P; }
 export function fuse() { const P = new Part('fuse', 'glass', 0.8);
   for (const s of [-1, 1]) P.add(M.chrome, lathe([[0, 0.07], [0.05, 0.07], [0.06, 0.06], [0.06, -0.06], [0.054, -0.07]], 26), { p: [0, s * 0.19, 0], r: [s < 0 ? PI : 0, 0, 0] });
@@ -427,9 +440,11 @@ export function nic() {
   addQFP(P, -0.04, -0.03, z, 0.38, ['ETHERNET', 'CONTROLLER'], 22);
   // socket: shielded RJ45 with springs and link lights
   const jx = -0.93; const jy = 0.06; const jw = 0.4; const jh = 0.42; const jd = 0.34; const jz = z + jd / 2;
-  P.add(M.steelClean, rbox(jw, jh, 0.014, 0.006), { p: [jx, jy, jz + jd / 2] });
-  for (const s of [-1, 1]) { P.add(M.steelClean, rbox(jw, 0.014, jd, 0.006), { p: [jx, jy + (s * jh) / 2, jz] }); P.add(M.steelClean, extrude(poly([[-0.05, 0], [0.05, 0], [0.04, 0.03], [-0.04, 0.03]]), 0.008, 0.002), { p: [jx + 0.02, jy + s * (jh / 2 + 0.012), jz + 0.04], r: [0, 0, s < 0 ? PI : 0] }); }
-  P.add(M.steelClean, rbox(0.014, jh, jd, 0.006), { p: [jx + jw / 2, jy, jz] }); P.add(M.plastic, rbox(0.3, jh - 0.03, jd - 0.03, 0.01), { p: [jx + 0.03, jy, jz], c: 0x0d0d0e });
+  { const lid = sheet({ w: jw, h: jh, nx: 40, ny: 42, t: 0.012, hole: (u, v) => { const x = (u - 0.5) * jw; const y = Math.abs((v - 0.5) * jh); return (Math.abs(y - 0.12) < 0.036 && x > -0.13 && x < 0.07 && !(Math.abs(y - 0.12) < 0.022 && x < 0.052)); }, deform: (q) => { const y = Math.abs(q[1]); const t = Math.abs(y - 0.12) < 0.024 && q[0] > -0.14 && q[0] < 0.055 ? (q[0] + 0.14) * 0.2 : 0; const e = Math.exp(-((q[0] - 0.13) ** 2 + (q[1] * 0.5) ** 2) * 900) * 0.008; return [q[0], q[1], q[2] + t + e]; } }); P.add(tin, lid, { p: [jx, jy, jz + jd / 2] }); }
+  for (const s of [-1, 1]) { P.add(tin, rbox(jw, 0.012, jd, 0.005), { p: [jx, jy + (s * jh) / 2, jz] }); P.add(tin, rbox(jw * 0.96, 0.02, 0.03, 0.006), { p: [jx, jy + s * (jh / 2 - 0.004), jz + jd / 2 + 0.003] }); for (const k of [-0.1, 0.06]) P.add(tin, sheet({ w: 0.1, h: 0.16, nx: 6, ny: 10, t: 0.008, deform: (q) => [q[0], q[1], q[2] + 0.02 * Math.cos(q[1] * 19)] }), { p: [jx + k, jy + s * (jh / 2 + 0.008), jz], r: [s * -PI / 2, 0, 0] }); }
+  P.add(tin, rbox(0.012, jh, jd, 0.005), { p: [jx + jw / 2, jy, jz] }); P.add(tin, rbox(0.028, 0.05, 0.012, 0.004), { p: [jx + jw / 2 + 0.008, jy - 0.13, z + 0.01] }); P.add(tin, rbox(0.028, 0.05, 0.012, 0.004), { p: [jx + jw / 2 + 0.008, jy + 0.13, z + 0.01] });
+  P.add(M.plastic, rbox(0.3, jh - 0.03, jd - 0.05, 0.01), { p: [jx + 0.03, jy, jz - 0.01], c: 0x0d0d0e });
+  P.mesh(decal(0.2, 0.1, 900, (g, w, h) => { g.strokeStyle = g.fillStyle = 'rgba(60,54,44,.8)'; g.lineWidth = h * 0.05; const q = (x, y) => g.strokeRect(w * x - h * 0.11, h * y - h * 0.11, h * 0.22, h * 0.22); q(0.5, 0.2); q(0.25, 0.8); q(0.75, 0.8); g.beginPath(); g.moveTo(w * 0.5, h * 0.31); g.lineTo(w * 0.5, h * 0.5); g.moveTo(w * 0.25, h * 0.69); g.lineTo(w * 0.25, h * 0.5); g.lineTo(w * 0.75, h * 0.5); g.lineTo(w * 0.75, h * 0.69); g.stroke(); }, { p: [jx + 0.02, jy, jz + jd / 2 + 0.0085], metal: 0.4 }));
   P.add(M.plastic, rbox(0.02, 0.07, 0.05, 0.006), { p: [jx - 0.19, jy + 0.14, jz + 0.1], c: 0x5d8f3a }); P.add(M.plastic, rbox(0.02, 0.07, 0.05, 0.006), { p: [jx - 0.19, jy - 0.14, jz + 0.1], c: 0xc98a1c });
   // magnetics, crystal, boot rom, capacitors
   P.add(M.plastic, rbox(0.22, 0.34, 0.1, 0.014), { p: [-0.56, -0.2, z + 0.06], c: 0x141414 }); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) P.add(M.steelClean, box(0.05, 0.014, 0.012), { p: [-0.56 + s * 0.125, -0.34 + i * 0.04, z + 0.016] });
@@ -444,8 +459,8 @@ export function nic() {
   // slot bracket with the socket cut-out and bent foot
   const br = sheet({ w: 0.72, h: 1.95, nx: 26, ny: 70, t: 0.02, hole: (u, v) => { const x = (u - 0.5) * 0.72; const y = (v - 0.5) * 1.95; return (x > -0.2 && x < 0.18 && y > -0.2 && y < 0.24) || (x > -0.06 && x < 0.04 && y > 0.4 && y < 0.62 && ((v * 70) | 0) % 2 === 0); },
     deform: (q) => { let p = [q[1], q[0], q[2]]; p = fold(p, 0.86, PI / 2, 0.03); return [p[1] * (p[0] < -0.8 ? 0.62 : 1), p[0], p[2]]; } });
-  P.add(M.steelClean, br, { p: [-1.15, 0.02, 0.2], r: [0, -PI / 2, 0] });
-  P.add(M.steelClean, rbox(0.16, 0.12, 0.014, 0.005), { p: [-1.05, 0.5, z + 0.01] }); P.add(M.steelClean, lathe([[0, 0.03], [0.04, 0.025], [0.05, 0]], 20), { p: [-1.0, 0.5, z + 0.016], r: [PI / 2, 0, 0] });
+  P.add(tin, br, { p: [-1.15, 0.02, 0.2], r: [0, -PI / 2, 0], c: 0x8f887c }); for (const s of [-1, 1]) P.add(tin, rbox(0.016, 1.5, 0.02, 0.007), { p: [-1.158, 0.0, 0.2 + s * 0.32] }); for (const y of [-0.42, -0.52]) P.add(M.gloss, rbox(0.02, 0.05, 0.09, 0.008), { p: [-1.165, y, 0.2], c: y < -0.5 ? 0xc98a1c : 0x5d8f3a });
+  P.add(tin, rbox(0.2, 0.13, 0.016, 0.005), { p: [-1.05, 0.5, z + 0.01] }); P.add(M.steelClean, lathe([[0, 0.03], [0.04, 0.025], [0.05, 0]], 20), { p: [-1.0, 0.5, z + 0.016], r: [PI / 2, 0, 0] });
   P.paths = paths; P.top = z;
   return P;
 }

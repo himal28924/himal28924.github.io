@@ -74,7 +74,7 @@ export class Sparks {
     for (let i = 0; i < this.n; i++) {
       const j = i * 3;
       if (i < this.free) { if (life[i] <= 0) { this.aK.array[i * 2 + 1] = 0; continue; } life[i] -= dt * 0.75; const f = Math.exp(-1.7 * dt); for (let k = 0; k < 3; k++) { vel[j + k] *= f; pos[j + k] += vel[j + k] * dt; T[j + k] = vel[j + k] * 0.024; P[j + k] = pos[j + k]; } this.aK.array[i * 2 + 1] = Math.max(0, life[i]) * 1.35; continue; }
-      if (flying) { const l = len[i] * (1 + (1 - s) * 7); pos[j] = c.x + (home[j] - c.x) * s; pos[j + 1] = c.y + (home[j + 1] - c.y) * s; pos[j + 2] = c.z + (home[j + 2] - c.z) * s; T[j] = dir[j] * l; T[j + 1] = dir[j + 1] * l; T[j + 2] = dir[j + 2] * l; }
+      if (flying && s < 0.02) { P[j + 1] = -99; T[j] = T[j + 1] = T[j + 2] = 0; continue; } if (flying) { const l = len[i] * (1 + (1 - s) * 7); pos[j] = c.x + (home[j] - c.x) * s; pos[j + 1] = c.y + (home[j + 1] - c.y) * s; pos[j + 2] = c.z + (home[j + 2] - c.z) * s; T[j] = dir[j] * l; T[j + 1] = dir[j + 1] * l; T[j + 2] = dir[j + 2] * l; }
       else {
         const ox = pos[j] - o.x; const oy = pos[j + 1] - o.y; const oz = pos[j + 2] - o.z; const t = ox * d.x + oy * d.y + oz * d.z; const px = ox - d.x * t; const py = oy - d.y * t; const pz = oz - d.z * t; const q = px * px + py * py + pz * pz;
         if (t > 0 && q < R2 && push > 0.002) { const f = ((1 - q / R2) * Math.min(push, 1) * 62 * dt) / (Math.sqrt(q) + 0.05); vel[j] += px * f; vel[j + 1] += py * f; vel[j + 2] += pz * f; }

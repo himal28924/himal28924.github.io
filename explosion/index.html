@@ -47,7 +47,48 @@
     <p class="after">In .NET I wrote a custom socket setup that makes Windows acknowledge every packet immediately. No jumper needed. <a href="https://github.com/himal28924/Windows_delayed_ack_workaround">Workaround on GitHub</a></p>
     <p class="meter"><span id="ms">0</span> <small>ms</small><i id="state">sending</i></p>
     <button class="act before" id="fix" type="button">Move the jumper</button>
-    <button class="act after" id="again" type="button">Blow it up again</button>
+  </section>
+
+  <section class="cap" id="cap-drive">
+    <h2>Updating a clinical device without breaking it</h2>
+    <p>A bad update or a power cut must never leave a clinic’s device broken. I designed and built an update service that checks the signature first and saves its progress at every step.</p>
+    <p class="bar4" aria-hidden="true"><i></i><i></i><i></i><i></i></p>
+    <p class="status" id="state-drive">Step 1 of 4: Find the USB package</p>
+    <button class="act" id="cut" type="button">Cut the power</button>
+  </section>
+
+  <section class="cap" id="cap-lock">
+    <h2>Finding the worst bug before the penetration testers did</h2>
+    <p>I built login and permission checks that run on the server for every protected operation. Then I led the security review, and the highest-severity issue was fixed before the pen test.</p>
+    <p class="status" id="state-lock">Waiting for a request</p>
+    <button class="act" id="fake" type="button">Throw a fake request</button>
+  </section>
+
+  <section class="cap" id="cap-city">
+    <h2>Deployments that can’t take a live clinic down</h2>
+    <p>I was the main developer of the platform behind these clinic sites. Settings lock once a site is live, and a bulk redeploy needs a person’s approval.</p>
+    <p class="status" id="state-city">Site F failed to deploy. Nothing retries by itself.</p>
+    <button class="act" id="approve" type="button">Approve redeploy</button>
+    <button class="act ghost" id="change" type="button">Change a live site</button>
+  </section>
+
+  <section class="cap" id="cap-rebuild">
+    <h2>Same kid. Better habits.</h2>
+    <p>Medical device software taught me to prove things instead of assuming them.</p>
+  </section>
+
+  <section class="cap" id="cap-try">
+    <h2>Go on. Try again.</h2>
+    <p class="how">Drag the screwdriver into the new machine.</p>
+    <button class="act" id="repoke" type="button">Poke it</button>
+  </section>
+
+  <section class="cap" id="cap-end">
+    <h2>I build software that has to work.</h2>
+    <p>I’m looking for a backend or .NET developer role in Denmark, in MedTech or any product where software has to be reliable.</p>
+    <p class="links"><a class="mail" href="mailto:himal28925@gmail.com">himal28925@gmail.com</a><a href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a><a href="https://github.com/himal28924">GitHub</a></p>
+    <a class="act" href="../">See the full portfolio</a>
+    <button class="act ghost" id="again" type="button">Blow it up again</button>
   </section>
 </main>
 
@@ -56,6 +97,7 @@
 
 <div class="fallback" id="fallback" hidden>
   <p>As a kid in Purtighat, Nepal, I blew up our PC with a screwdriver. Now I build software that has to work.</p>
+  <p>Write to me at <a href="mailto:himal28925@gmail.com">himal28925@gmail.com</a>, or find me on <a href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a> and <a href="https://github.com/himal28924">GitHub</a>.</p>
   <p>The 3D version couldn’t load here. <a href="">Try again</a> or <a href="../">go to my portfolio</a>.</p>
 </div>
 <div class="load" id="load">Opening the case…</div>

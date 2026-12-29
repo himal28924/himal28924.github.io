@@ -5,6 +5,8 @@ import { buildRoom } from './room.js';
 import { World, Body, Rope, boxColliders } from './physics.js';
 import { Flow, Smoke, Sparks, makeDust, makeShaft } from './fx.js';
 import { Post } from './post.js';
+import { DriveScene, LockScene, CityScene, lockChip, powerPlug } from './scenes.js';
+import { buildMachine, clipTo, scanSheet, TEAL } from './machine.js';
 import * as snd from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +25,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, p
 function fail() { $('fallback').hidden = false; document.body.classList.remove('loading'); }
 const gpu = (() => { const g = renderer.getContext(); const d = g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; })();
 const strong = params.get('q') === 'high' || (mid && /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M|Arc/i.test(gpu)); quality.fast = !strong; if (!strong) M.gloss.clearcoat = 0;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = strong ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.setClearColor(0x000000, 1); renderer.autoClear = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = strong ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.setClearColor(0x000000, 1); renderer.autoClear = false; renderer.localClippingEnabled = true;
 canvasEl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); });
 
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0b0605, 0.022);
@@ -55,6 +57,10 @@ const R = buildRoom(); scene.add(R.room); nicLight = R.crtLight; const crtHome =
 // ---------- camera path ----------
 const NQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.16, -0.46, 0.07)); const NP = v3(2.9, 3.15, 2.5);
 const nw = (x, y, z) => v3(x, y, z).applyQuaternion(NQ).add(NP);
+const qe = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); const frameAt = (P, Q) => (x, y, z) => v3(x, y, z).applyQuaternion(Q).add(P);
+const DP = v3(-3.9, 3.6, 2.8); const DT = qe(-0.22, 0.34, -0.05); const DQ = DT.clone().multiply(qe(0, 0, Math.PI / 2)); const dw = frameAt(DP, DT); // the drive lies on its side, plug to the right
+const LP = v3(-2.6, 7.1, 3.6); const LQ = qe(-0.1, 0.26, 0.05); const lw = frameAt(LP, LQ);
+const CP = v3(3.3, 7.2, 4.2); const CQ = qe(0, 0.12, 0).multiply(qe(-Math.PI / 2 + 0.34, 0, 0)); const cw = frameAt(CP, CQ);
 // pos, look, fov, focus distance (0 = look point), aperture, portrait pull-back, frame shift x/y
 const INTRO = { p: v3(1.35, 3.05, 11.2), l: v3(0.95, 2.35, 0), fov: 33, f: 0, a: 1.1, k: 1.12, sx: -0.13, sy: 0.02 };
 const PUSH = { p: v3(-0.5, 3.75, 6.4), l: v3(-0.95, 3.35, 0), fov: 33, f: 0, a: 1.5, k: 0.92, sx: -0.1, sy: 0.05 };
@@ -64,7 +70,16 @@ const PATH = [
   { p: v3(-2.35, 4.3, 6.2), l: v3(-0.7, 3.95, 1.3), fov: 38, f: 2.7, a: 2.1, k: 0.95, sx: 0, sy: 0 },
   { p: v3(-0.35, 4.75, 5.35), l: v3(1.9, 3.7, 2.0), fov: 37, f: 1.95, a: 1.4, k: 0.95, sx: 0, sy: 0 },
   { p: nw(0.12, 0.2, 3.35), l: nw(-0.02, 0.0, 0), fov: 35, f: 3.25, a: 0.62, k: 0.98, sx: -0.17, sy: 0 },
+  { p: dw(0.35, 0.3, 3.45), l: dw(0.42, 0, 0), fov: 35, f: 3.35, a: 0.62, k: 1.0, sx: -0.17, sy: 0 },
+  { p: lw(0.25, 0.2, 3.9), l: lw(0.02, 0, 0), fov: 35, f: 3.6, a: 0.6, k: 0.86, sx: -0.17, sy: 0 },
+  { p: cw(0.05, -2.2, 3.7), l: cw(0.0, -0.08, 0), fov: 35, f: 4.15, a: 0.55, k: 0.96, sx: -0.17, sy: 0 },
+  { p: v3(1.3, 3.15, 10.4), l: v3(0.75, 2.4, 0), fov: 33, f: 0, a: 1.1, k: 1.1, sx: -0.15, sy: 0 },
+  { p: v3(0.4, 2.85, 10.3), l: v3(0.5, 2.35, 0), fov: 33, f: 0, a: 1.1, k: 1.12, sx: -0.17, sy: 0 },
 ];
+const SUBJ = [null, null, null, null, NP, DP, LP, CP]; // what the camera is looking at, per stop
+// scroll position in screens → stop on the path
+const KEYS = [[0.5, 0], [4.3, 4], [5.7, 4], [7.0, 5], [8.8, 5], [10.1, 6], [11.9, 6], [13.3, 7], [15.3, 7], [16.9, 8], [18.6, 8], [19.3, 9]]; const SCREENS = 20.8;
+const RB = [15.35, 17.5]; // where time runs backwards
 const curveP = new THREE.CatmullRomCurve3(PATH.map((k) => k.p), false, 'centripetal'); const curveL = new THREE.CatmullRomCurve3(PATH.map((k) => k.l), false, 'centripetal');
 const shot = { p: v3(0, 0, 0), l: v3(0, 0, 0), fov: 35, f: 5, a: 1, k: 1, sx: 0, sy: 0 };
 const NUM = ['fov', 'f', 'a', 'k', 'sx', 'sy'];
@@ -72,7 +87,7 @@ const setShot = (out, A, B, k) => { out.p.lerpVectors(A.p, B.p, k); out.l.lerpVe
 const tmpA = { p: v3(0, 0, 0), l: v3(0, 0, 0) };
 function pathShot(u, out) { // eases into every stop
   const n = PATH.length - 1; const x = clamp(u) * n; const i = Math.min(n - 1, Math.floor(x)); const f = x - i; const e = mix(f, smooth(f), 0.55); const t = (i + e) / n;
-  setShot(out, PATH[i], PATH[i + 1], e); curveP.getPoint(t, out.p); curveL.getPoint(t, out.l); return out;
+  setShot(out, PATH[i], PATH[i + 1], e); curveP.getPoint(t, out.p); curveL.getPoint(t, out.l); if (i === 4) { const w = Math.sin(e * Math.PI); out.p.z += w * 1.9; out.p.y += w * 0.7; } return out; // swing wide round the cables
 }
 
 performance.mark('t_room');
@@ -94,12 +109,12 @@ hero(PT.cooler().build(), { at: [3.3, 1.75, 6.2], r: [0.7, 0.6, 0.25], from: [-0
 hero(PT.fan({ s: 0.82 }).build(), { at: [-0.45, 4.35, 6.3], r: [0.22, 0.55, 0.3], from: [-0.82, 2.7, -0.12], spin: [0, 0, 2] });
 hero(PT.ram().build(), { at: [-2.75, 5.35, 3.6], r: [0.35, 0.5, -0.45], from: [0.1, 2.96, -0.66], fromR: [Math.PI / 2, 0, 0], spin: [0, 1, 1] });
 hero(PT.ram().build(), { at: [2.55, 4.75, 4.0], r: [-0.5, -0.5, 0.75], from: [0.1, 2.82, -0.66], fromR: [Math.PI / 2, 0, 0], spin: [1, 0, 1] });
-hero(PT.hdd().build(), { at: [-3.75, 3.55, 2.7], r: [-0.25, 0.6, 0.28], from: [1.36, 2.5, -0.1], fromR: [-Math.PI / 2, 0, Math.PI / 2], spin: [0, 1, 0] });
+const hddPart = PT.hdd(); const hddB = hero(hddPart.build(), { at: DP.toArray(), q: DQ, k: 1.8, from: [1.36, 2.5, -0.1], fromR: [-Math.PI / 2, 0, Math.PI / 2], spin: [0, 1, 0] });
 hero(PT.disc().build(), { at: [-0.35, 2.0, 7.0], r: [-0.5, -0.45, 0.1], from: [1.36, 3.4, 0], fromR: [Math.PI / 2, 0, 0], spin: [1, 0, 0] });
 hero(PT.psuShell().build(), { at: [-1.35, 5.75, 2.6], r: [0.45, Math.PI - 0.25, -0.22], spin: [1, 0, 0] });
 hero(PT.psuShell({ bottom: true }).build(), { at: [-0.35, 2.75, 1.35], r: [-0.7, Math.PI + 0.5, 0.35], spin: [0, 1, 0] });
 hero(PT.psuGuts().build(), { at: [-1.35, 3.85, 2.55], r: [-0.42, 0.38, 0.16], spin: [0, 1, 0] });
-hero(PT.fan({ s: 0.76, grill: true, broken: true }).build(), { at: [-3.3, 4.55, 4.7], r: [-0.1, 0.75, 0.2], spin: [1, 0, 1] });
+hero(PT.fan({ s: 0.76, grill: true, broken: true }).build(), { at: [-4.7, 5.3, 2.3], r: [-0.1, 0.6, 0.2], spin: [1, 0, 1] });
 hero(PT.transformer().build(), { at: [0.35, 4.35, 3.5], r: [0.5, -0.5, 0.4], spin: [1, 1, 0] });
 hero(PT.coil().build(), { at: [-0.95, 4.72, 3.95], r: [0.45, 0.35, 0.2], spin: [1, 2, 0] });
 hero(PT.coil().build(), { at: [3.3, 2.05, 5.1], r: [0.9, 0.2, 0.5], spin: [2, 0, 0] });
@@ -107,21 +122,22 @@ hero(PT.bigCap().build(), { at: [-1.95, 3.45, 4.35], r: [-0.55, 1.05, 0.3], spin
 hero(PT.bigCap().build(), { at: [-0.55, 2.35, 5.0], r: [0.9, -0.6, 0.2], spin: [0, 2, 0] });
 hero(PT.sink().build(), { at: [-0.1, 5.35, 4.8], r: [0.8, 0.4, 0.5], spin: [1, 0, 0] });
 hero(PT.fuse().build(), { at: [-1.35, 4.05, 5.1], r: [0.3, 0.2, 0.9], spin: [2, 1, 0] });
+const lockB = hero(lockChip().build(), { at: LP.toArray(), q: LQ, k: 1.8, spin: [1, 0, 1] });
 hero(PT.sidePanel().build(), { at: [5.6, 4.6, -0.6], r: [0.15, -0.65, 0.35], from: [1.5, 2.6, -1.2], hide: true, spin: [0, 0, 0] });
 const sd = PT.screwdriver().build(); sd.children[0].castShadow = true;
-const sdB = hero(sd, { at: [2.3, 3.1, 7.7], r: [0.5, 0.35, 1.15], from: [R.psuPos.x, R.psuPos.y, 0.6], spin: [0, 0, 1] });
+const sdB = hero(sd, { at: [0.9, 6.35, 3.5], r: [0.25, 0.3, 2.15], from: [R.psuPos.x, R.psuPos.y, 0.6], spin: [0, 0, 1] });
 
 performance.mark('t_heroes');
 // ---------- small debris, instanced ----------
-const rand = rng(1234); const sets = []; const pathPts = Array.from({ length: 60 }, (_, i) => curveP.getPoint(i / 59)); const lookEnd = PATH[4].p;
-const heroSpace = heroes.map((h) => ({ p: h.home, r: h.radius * 0.8 }));
+const rand = rng(1234); const sets = []; const pathPts = Array.from({ length: 110 }, (_, i) => curveP.getPoint(i / 109)); const early = pathPts.slice(0, 50); const VIEWS = [[PATH[4].p, NP, 1.35], [PATH[5].p, DP, 1.5], [PATH[6].p, LP, 1.4], [PATH[7].p, CP, 1.75]].map(([a, b, r]) => { const d = b.clone().sub(a); const L = d.length(); return { a, d: d.normalize(), L, r }; });
+const heroSpace = heroes.map((h) => ({ p: h.home, r: h.radius * 0.8 })); heroSpace.push({ p: CP, r: 1.8 });
 function place(near, r) {
   for (let t = 0; t < 60; t++) {
-    const p = near && rand() < 0.4 ? rand.pick(pathPts).clone().add(v3(rand.range(-1.3, 1.3), rand.range(-1, 1), rand.range(-1.3, 0.4))) : C.clone().add(v3(rand.range(-1, 1), rand.range(-0.62, 0.95), rand.range(-0.45, 1.25)).normalize().multiplyScalar(0.9 + Math.pow(rand(), 0.8) * 7.6));
+    const p = near && rand() < 0.4 ? rand.pick(early).clone().add(v3(rand.range(-1.3, 1.3), rand.range(-1, 1), rand.range(-1.3, 0.4))) : C.clone().add(v3(rand.range(-1, 1), rand.range(-0.62, 0.95), rand.range(-0.45, 1.25)).normalize().multiplyScalar(0.9 + Math.pow(rand(), 0.8) * 7.6));
     if (p.y < 0.35 || p.y > 8 || p.z < -2.6 || p.z > 12 || Math.abs(p.x) > 7) continue;
-    if (pathPts.some((q) => q.distanceTo(p) < 0.5 + r)) continue;
-    // keep the view of the network card open
-    const d = NP.clone().sub(lookEnd); const L = d.length(); d.normalize(); const k = p.clone().sub(lookEnd).dot(d); if (k > -0.3 && k < L + 0.2 && p.distanceTo(lookEnd.clone().addScaledVector(d, k)) < 1.35) continue;
+    if (p.z > 6.4 && r > 0.15) continue; if (pathPts.some((q) => q.distanceTo(p) < 0.5 + r)) continue;
+    // keep the view of every hands-on stop open
+    if (VIEWS.some(({ a, d, L, r: R0 }) => { const k = p.clone().sub(a).dot(d); return k > -0.3 && k < L + 0.2 && p.distanceTo(a.clone().addScaledVector(d, k)) < R0; })) continue;
     if (heroSpace.some((h) => h.p.distanceTo(p) < h.r + r)) continue;
     return p;
   }
@@ -187,13 +203,14 @@ function rj45() { const P = new Part('rj', 'plastic'); const cl = new THREE.Mesh
 const YR = [0xd9a514, 0x111111, 0x111111, 0xb3200f]; const out = [-0.7, 3.55, 0.3];
 const cab = (o) => new Cable({ r: 0.027, ...o });
 cab({ strands: YR, start: [out, [-0.2, 3.3, 0.6], [0.3, 2.6, 0.5], [0.9, 2.45, 0.3]], home: [[-1.0, 3.9, 1.9], [-0.2, 4.9, 2.6], [0.6, 4.0, 3.0], [1.6, 4.35, 3.4], [1.95, 5.25, 4.4]], end: molex() });
-cab({ strands: YR, start: [out, [0, 3.0, 0.7], [0.5, 1.6, 0.6], [0.2, 0.8, 0.4]], home: [[-1.9, 3.9, 1.4], [-3.0, 4.4, 2.2], [-3.3, 3.2, 3.5], [-2.2, 2.45, 4.6], [-1.2, 3.0, 5.6]], end: molex() });
+cab({ strands: YR, start: [out, [0, 3.0, 0.7], [0.5, 1.6, 0.6], [0.2, 0.8, 0.4]], home: [[-1.9, 3.9, 1.4], [-2.3, 2.6, 1.8], [-3.0, 1.5, 2.9], [-1.9, 1.6, 4.4], [-0.9, 2.5, 5.3]], end: molex() });
 cab({ strands: [0xc2570c, 0xb3200f, 0x111111, 0xd9a514, 0x8f8a80, 0x111111, 0xb3200f], n: 28, start: [out, [-0.1, 3.0, 0.5], [0.4, 2.6, 0.3], [0.5, 2.5, -0.4]], home: [[-1.4, 4.2, 1.2], [-1.0, 5.3, 1.3], [0.3, 6.1, 1.8], [2.0, 6.0, 2.7], [3.2, 5.0, 2.6]], fray: 2.2, end: plug() });
 if (!light) cab({ strands: [0x111111, 0xb3200f], r: 0.022, start: [out, [-0.8, 2.6, 0.8], [-0.4, 1.2, 0.7], [0.3, 0.5, 0.6]], home: [[-1.7, 3.4, 1.6], [-2.6, 2.1, 2.2], [-1.6, 1.3, 3.6], [-0.4, 1.8, 4.6], [0.2, 3.0, 5.2]], fray: 5 });
 cab({ flat: 0.56, phase: 0.4, twist: 1.6, start: [[0.35, 0.8, -0.6], [0.7, 1.3, 0.5], [0.8, 2.1, 0.8], [1.0, 2.6, 0.6]], home: [[-0.4, 3.3, 2.2], [0.5, 2.9, 3.0], [0.75, 3.95, 4.2], [0.1, 3.2, 5.1], [0.55, 2.55, 6.1]], end: plug() });
 if (!light) cab({ flat: 0.56, phase: 2.2, twist: -2.1, start: [[0.35, 0.6, -0.6], [0.7, 1.5, 0.7], [0.85, 2.7, 0.9], [1.0, 3.3, 0.7]], home: [[3.9, 2.2, 0.9], [4.6, 3.3, 1.7], [3.6, 4.3, 1.9], [3.9, 5.5, 3.0], [3.1, 5.9, 4.0]], end: plug() });
 const jackW = () => _j.set(-1.42, 0.06, 0.2).multiplyScalar(1).applyQuaternion(nicB.q).add(nicB.pos); const _j = v3(0, 0, 0);
 const eth = cab({ strands: [0xa89b86], r: 0.05, n: 24, start: [[-2.4, 1.89, -0.2], [-2.6, 1.2, -0.6], [-2.9, 0.3, -0.8], [-3.6, 0.1, -1.4]], home: [nw(-1.42, 0.06, 0.2), nw(-1.8, -0.02, 0.3), nw(-2.1, -0.65, 0.2), nw(-1.4, -1.2, -0.6), nw(-2.4, -1.7, -1.6)], pinA: jackW });
+const plugM = powerPlug(); scene.add(plugM); cab({ strands: YR, r: 0.024, n: 22, start: [out, [-0.1, 3.2, 0.5], [0.6, 2.9, 0.4], [1.2, 2.6, 0.2]], home: [dw(0.99, 0, -0.1), dw(1.3, 0.02, -0.12), dw(1.75, -0.28, -0.3), dw(1.9, -0.95, -0.3), dw(1.2, -1.5, -0.6)], pinA: () => driveS.tail(_j) });
 const rjMesh = rj45(); nicB.obj.add(rjMesh); rjMesh.position.set(-1.14, 0.06, 0.2); rjMesh.rotation.set(0, 0, -Math.PI / 2);
 
 // ---------- network card: light pulses, jumper, timer ----------
@@ -207,7 +224,7 @@ for (const [name, pts] of Object.entries(nicPart.paths)) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); m.side = THREE.DoubleSide; const mesh = new THREE.Mesh(g, m); mesh.position.z = top + 0.003; nicG.add(mesh); strips[name] = { m, pts, L };
 }
 const jump = PT.jumper(); nicG.add(jump); const JZ = top + 0.17; const holdX = NIC.pinX - NIC.pitch / 2; const nowX = NIC.pinX + NIC.pitch / 2; const jt = v3(holdX, NIC.pinY, JZ); jump.position.copy(jt);
-let nlI = 0; const call = { t: 0, fixed: false, drag: false, last: '' };
+let nlI = 0; let driveS; const call = { t: 0, fixed: false, drag: false, last: '' };
 const along = (s, k) => { const { pts, L } = strips[s]; const d = clamp(k) * L[L.length - 1]; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const f = (d - L[i - 1]) / (L[i] - L[i - 1]); return [mix(pts[i - 1][0], pts[i][0], f), mix(pts[i - 1][1], pts[i][1], f)]; };
 function setState(t) { if (call.last !== t) { call.last = t; $('state').textContent = t; } }
 function updateCall(dt, active) {
@@ -232,29 +249,43 @@ const dust = makeDust(light ? 260 : 900, flow); dust.renderOrder = 6; scene.add(
 const post = new Post(renderer, light ? { samples: 2, taps: 20, smoke: 0.34, plain: true } : strong ? { samples: 4, taps: 56, smoke: 0.5 } : { samples: 2, taps: 26, smoke: 0.36, plain: true });
 world.onHit = (a, b, p, v) => { const small = a.size < b.size ? a : b; const big = small === a ? b : a; snd.hit(small.sound, clamp(v / 5, 0.08, 1), small.size); if (v > 1.4) snd.hit(big.sound, clamp(v / 8, 0.05, 0.8), big.size); const m = ['metal', 'heavy', 'tiny']; if (v > 1.6 && m.includes(a.sound) && m.includes(b.sound)) sparks.emit(p, v * 0.55); };
 
+// ---------- hands-on stops, the rebuild ----------
+const fx = (p, k) => sparks.emit(p, k); const capEl = (id) => ({ root: $('cap-' + id), state: $('state-' + id), bars: [...$('cap-' + id).querySelectorAll('.bar4 i')] });
+driveS = new DriveScene(hddB.obj, hddPart, plugM, fx, capEl('drive')); const lockS = new LockScene(lockB.obj, scene, fx, capEl('lock'), light); const cityS = new CityScene(scene, fx, capEl('city'));
+const mach = buildMachine(); scene.add(mach.g); const oldP = new THREE.Plane(v3(0, 1, 0), 1); const newP = new THREE.Plane(v3(0, -1, 0), 0); clipTo(R.blown, oldP); { const m = clipTo(mach.g, newP); mach.led = m.get(mach.led); mach.glass = mach.glassMesh.material; } mach.g.visible = false; const scan = scanSheet(); scene.add(scan); const CITY_IN = { p: v3(-0.52, 3.02, -0.99), q: new THREE.Quaternion() };
+
 // ---------- sizing ----------
 let W = 0; let H = 0; let dpr = 1; let scale = 1;
 function resize() { W = canvasEl.clientWidth; H = canvasEl.clientHeight; dpr = Math.min(devicePixelRatio || 1, light ? 1.5 : 1.75) * scale; const cap = Math.sqrt((light ? 0.8e6 : strong ? 3.2e6 : 1.0e6) / (W * H * dpr * dpr)); if (cap < 1) dpr *= cap; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); const w = renderer.domElement.width; const h = renderer.domElement.height; post.size(w, h); sparks.u.uRes.value.set(w, h); dust.material.uniforms.uH.value = h; }
 new ResizeObserver(resize).observe(canvasEl); resize();
 
 // ---------- state ----------
-let state = 'idle'; let stT = 0; let s = 0; let boomP = 0; let shake = 0; let flash = 0; let now = 0; let camU = 0; let introK = 0; let atNic = 0; let camInit = false; const nicAt = 0.8;
+let state = 'idle'; let stT = 0; let s = 0; let boomP = 0; let shake = 0; let flash = 0; let now = 0; let camU = 0; let introK = 0; let atNic = 0; let camInit = false; let camT = 0; let rb = 0; let rbOn = false; let near5 = [0, 0, 0, 0, 0]; let act = null; let tryS = 0; let tt = 0; let rattle = 0; let leverT = 0; const wave = { t: 9, p: v3(0, 0, 0), k: 0 };
 const camFrom = { p: v3(0, 0, 0), l: v3(0, 0, 0) }; const cur = { p: v3(0, 0, 0), l: v3(0, 0, 0), fov: 33, f: 9, a: 1, k: 1, sx: 0, sy: 0 }; NUM.forEach((n) => { camFrom[n] = 0; });
 const copyShot = (a, b) => { a.p.copy(b.p); a.l.copy(b.l); NUM.forEach((n) => { a[n] = b[n]; }); };
-const prog = () => { const h = document.documentElement.scrollHeight - innerHeight; return h > 0 ? clamp(scrollY / h) : 0; };
+const mainEl = document.querySelector('main'); const prog = () => scrollY / (mainEl.offsetHeight / SCREENS || 1); // in screens
+const goal = (y) => { const a = clamp(boomP + 0.07, 0.36, 0.7); if (y <= a) return 0; for (let i = 1; i < KEYS.length; i++) { const [y1, t1] = KEYS[i]; if (y <= y1) { const y0 = i === 1 ? a : KEYS[i - 1][0]; const t0 = KEYS[i - 1][1]; return t0 + ((y - y0) / (y1 - y0)) * (t1 - t0); } } return 9; };
 const veil = (fn) => { $('veil').classList.add('on'); setTimeout(() => { fn(); setTimeout(() => $('veil').classList.remove('on'), 60); }, 360); };
-const isOut = () => state === 'boom' || state === 'frozen';
+const isOut = () => state === 'boom' || state === 'frozen'; const nearStop = (i) => (isOut() ? smooth((0.56 - Math.abs(camT - i)) / 0.5) : 0); const at = (i) => state === 'frozen' && nearStop(i) > 0.75;
 
 const sdRest = { p: v3(0.35, 2.75, 3.6), d: v3(0.62, -0.1, 0.78).normalize() }; const sdPos = sdRest.p.clone(); const sdDir = sdRest.d.clone(); const sdGoal = sdRest.p.clone(); const UP = v3(0, 1, 0); let sdHeld = false; const pokeDir = v3(0.42, -0.06, 0.9).normalize();
 function poke() { if (state !== 'idle') return; snd.start(); state = 'poke'; stT = 0; sdHeld = false; canvasEl.classList.remove('grabbing'); $('cap-intro').classList.remove('on'); }
 function boom() {
-  boomP = prog(); R.whole.visible = false; R.blown.visible = true; R.screen.uniforms.uOn.value = 1; for (const b of world.bodies) if (b.hiddenBefore || b === sdB) if (b.obj) b.obj.visible = true; for (const q of sets) q.meshes.forEach((m) => { m.visible = true; }); sdB.start.copy(sdPos); sdB.startQ.copy(sd.quaternion); copyShot(camFrom, cur); snd.nearBuzz(0); $('live').textContent = 'Kaboom. The parts hang frozen in the air.';
+  boomP = prog(); R.whole.visible = false; R.blown.visible = true; R.kWhole.visible = false; R.kBlown.visible = true; R.screen.uniforms.uCr.value = 1; rattle = 1; wave.t = 0; wave.k = 1.2; wave.p.copy(C); camT = 0; R.screen.uniforms.uOn.value = 1; for (const b of world.bodies) if (b.hiddenBefore || b === sdB) if (b.obj) b.obj.visible = true; for (const q of sets) q.meshes.forEach((m) => { m.visible = true; }); sdB.start.copy(sdPos); sdB.startQ.copy(sd.quaternion); copyShot(camFrom, cur); snd.nearBuzz(0); $('live').textContent = 'Kaboom. The parts hang frozen in the air.';
   if (reduce) { state = 'boom'; stT = 99; s = 1; camU = 0; snd.hit('heavy', 0.6, 0.8); return; } state = 'boom'; stT = 0; flash = 1.5; shake = 1; snd.boom(); setTimeout(() => { if (state === 'boom') snd.freeze(); }, 520); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([90, 40, 160]);
 }
-function rewind() { if (state !== 'frozen') return; world.endGrab(); state = 'rewind'; stT = 0; copyShot(camFrom, cur); for (const b of world.bodies) { b.fromP = (b.fromP || v3(0, 0, 0)).copy(b.pos); b.fromQ = (b.fromQ || new THREE.Quaternion()).copy(b.q); } snd.rewind(); scrollTo({ top: 0, behavior: 'instant' }); }
-function reset() { state = 'idle'; s = 0; R.whole.visible = true; R.blown.visible = false; R.screen.uniforms.uOn.value = 1; hideBefore(); call.fixed = false; call.t = 0; call.last = ''; jt.set(holdX, NIC.pinY, JZ); $('cap-nic').classList.remove('fixed'); sdPos.copy(sdRest.p); sdGoal.copy(sdRest.p); camU = 0; for (const b of world.bodies) { b.awake = false; b.vel.set(0, 0, 0); b.ang.set(0, 0, 0); } }
-function hideBefore() { for (const b of heroes) b.obj.visible = !b.hiddenBefore; for (const q of sets) q.meshes.forEach((m) => { m.visible = false; }); }
+function reset() { state = 'idle'; s = 0; camT = rb = 0; rbOn = false; tryS = 0; near5 = [0, 0, 0, 0, 0]; oldP.constant = 1; mach.g.visible = scan.visible = cityS.obj.visible = false; R.kWhole.visible = true; R.kBlown.visible = false; R.screen.uniforms.uCr.value = R.screen.uniforms.uNew.value = 0; R.crt.position.y = 1.92; camInit = false; driveS.leave(); driveS.prog = 0; lockS.leave(); cityS.leave(); introK = 0; ropes.forEach((c) => { c.done = false; c.mesh.visible = true; if (c.end) c.end.visible = true; }); heroes.forEach((h) => h.obj.scale.setScalar(1)); R.whole.visible = true; R.blown.visible = false; R.screen.uniforms.uOn.value = 1; hideBefore(); call.fixed = false; call.t = 0; call.last = ''; jt.set(holdX, NIC.pinY, JZ); $('cap-nic').classList.remove('fixed'); sdPos.copy(sdRest.p); sdGoal.copy(sdRest.p); camU = 0; for (const b of world.bodies) { b.awake = false; b.vel.set(0, 0, 0); b.ang.set(0, 0, 0); } }
+function hideBefore() { for (const b of heroes) b.obj.visible = !b.hiddenBefore; plugM.visible = false; cityS.obj.visible = false; lockS.group.visible = false; for (const q of sets) q.meshes.forEach((m) => { m.visible = false; }); }
 hideBefore();
+
+/** the second try: same screwdriver, but this time nothing gives */
+function tryPoke() { if (tryS !== 1) return; snd.start(); tryS = 2; tt = 0; sdHeld = false; canvasEl.classList.remove('grabbing'); if (reduce) hitGlass(); }
+const tryAt = v3(-0.2, 2.75, 1.18); const sdV = v3(0, 0, 0); const TRY_REST = v3(0.55, 2.2, 4.5);
+function hitGlass() {
+  tryS = 3; tt = 0; mach.glass.uniforms.uHit.value = 0; mach.glass.uniforms.uAt.value.set(tryAt.x - mach.glassMesh.position.x, tryAt.y - mach.glassMesh.position.y); $('live').textContent = 'A shockwave hits. The new machine does not move.'; sdV.set(3.2, 2.6, 4.6); if (reduce) return;
+  snd.shock(); sparks.u.uI.value = 1; sparks.emit(tryAt, 3); wave.t = 0; wave.k = 1; wave.p.copy(tryAt); flash = 0.35; shake = 0.55; rattle = 1; if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([40, 30, 80]);
+}
+function restart() { veil(() => { scrollTo({ top: 0, behavior: 'instant' }); reset(); snd.calm(false); }); }
 
 // ---------- pointer ----------
 const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2(0, 0); const ptr = { x: 0, y: 0, vx: 0, vy: 0, speed: 0, over: false, touch: false }; const plane = new THREE.Plane(); const hitP = v3(0, 0, 0); const fwd = v3(0, 0, 0); let grabDist = 0; let ropeGrab = null; let hoverT = 0; const uvP = new THREE.Vector2(-9, -9); const uvL = new THREE.Vector2(-9, -9); const uvV = new THREE.Vector2(); const sp = new THREE.Sphere();
@@ -269,11 +300,17 @@ function pick(pad) {
 const _a = v3(0, 0, 0); const _b = v3(0, 0, 0); const _q = new THREE.Quaternion();
 function nicRay() { const r = aim(); _q.copy(nicB.q).invert(); _a.copy(r.origin).sub(nicB.pos).applyQuaternion(_q); _b.copy(r.direction).applyQuaternion(_q); const t = (JZ - _a.z) / _b.z; return _a.addScaledVector(_b, t); }
 const overJumper = (pad = 0) => { if (atNic < 0.7 || state !== 'frozen' || call.fixed) return false; const p = nicRay(); return Math.abs(p.x - jump.position.x) < 0.21 + pad && Math.abs(p.y - jump.position.y) < 0.13 + pad; };
-const overDriver = (pad = 0) => { if (state !== 'idle') return false; const r = aim(); for (let k = 0; k <= 10; k++) if (r.distanceToPoint(_a.copy(sdPos).addScaledVector(sdDir, k * 0.26)) < 0.2 + pad) return true; return false; };
+const overDriver = (pad = 0) => { if (state !== 'idle' && tryS !== 1) return false; const r = aim(); for (let k = 0; k <= 10; k++) if (r.distanceToPoint(_a.copy(sdPos).addScaledVector(sdDir, k * 0.26)) < 0.2 + pad) return true; return false; };
+/** what the pointer is over at the current stop: something to drag, or something to tap */
+function target(pad) {
+  if (rb > 0) return null; if (at(5)) { const r = aim(); if (driveS.over(r, pad)) return { drag: true, down: () => driveS.down(r), up: () => driveS.up() }; }
+  if (at(6)) { const r = aim(); if (lockS.over(r, pad)) return { drag: true, down: () => lockS.down(r, pad), up: () => lockS.up() }; }
+  if (at(7)) { const h = cityS.over(aim(), pad * 0.4); if (h !== null) return { tap: () => cityS.tap(h) }; } return null;
+}
 /** returns true when something was taken hold of */
-function press(pad) {
-  snd.start();
-  if (overDriver(pad)) { sdHeld = true; } else if (overJumper(pad)) { call.drag = true; snd.tick(false); $('tag').classList.remove('on'); } else if (state === 'frozen') {
+function press(pad, touch) {
+  snd.start(); const tg = target(pad); if (tg && tg.tap) { if (!touch) tg.tap(); return false; } if (tg) { act = tg; tg.down(); canvasEl.classList.add('grabbing'); $('tag').classList.remove('on'); return true; }
+  if (overDriver(pad)) { sdHeld = true; } else if (overJumper(pad)) { call.drag = true; snd.tick(false); $('tag').classList.remove('on'); } else if (state === 'frozen' && !rbOn) {
     const h = pick(pad); if (!h) return false; const r = ray.ray; camera.getWorldDirection(fwd); hitP.copy(r.origin).addScaledVector(r.direction, h.t); grabDist = _a.copy(hitP).sub(camera.position).dot(fwd);
     if (h.body) { world.startGrab(h.body, hitP); snd.hit(h.body.sound, 0.35, h.body.size); } else { ropeGrab = h.rope; h.rope.grab = h.i; h.rope.target.copy(h.rope.p[h.i]); snd.hit('cable', 0.6); }
     $('how-freeze').textContent = 'Everything here is loose. Keep scrolling to fly through.';
@@ -281,22 +318,23 @@ function press(pad) {
   canvasEl.classList.add('grabbing'); return true;
 }
 function release() {
-  canvasEl.classList.remove('grabbing'); if (sdHeld) { sdHeld = false; sdGoal.copy(sdRest.p); }
+  canvasEl.classList.remove('grabbing'); if (sdHeld) { sdHeld = false; sdGoal.copy(tryS ? TRY_REST : sdRest.p); } if (act) { const a = act; act = null; a.up(); }
   if (call.drag) { call.drag = false; if (jump.position.x > NIC.pinX - 0.015 && Math.abs(jump.position.y - NIC.pinY) < 0.3) applyFix(); else { jt.set(holdX, NIC.pinY, JZ); snd.click(); } }
   const b = world.endGrab(); if (b && b.vel.length() > 2.5) snd.hit('cable', clamp(b.vel.length() / 16), 0.3); if (ropeGrab) { ropeGrab.grab = -1; ropeGrab = null; }
 }
-const holding = () => sdHeld || call.drag || world.grab || ropeGrab;
+const holding = () => sdHeld || act || call.drag || world.grab || ropeGrab;
 canvasEl.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button) return; setPtr(e.clientX, e.clientY); if (press(0.05)) { canvasEl.setPointerCapture(e.pointerId); e.preventDefault(); } });
 addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ptr.over = true; setPtr(e.clientX, e.clientY); });
 addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') release(); }); canvasEl.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') release(); });
 document.addEventListener('pointerleave', () => { ptr.over = false; }); addEventListener('blur', release);
 // Touch: a vertical swipe always scrolls. A sideways drag, or a short hold, takes hold of the part.
 let tc = null;
-canvasEl.addEventListener('touchstart', (e) => { if (e.touches.length > 1) { release(); tc = null; return; } const t = e.touches[0]; setPtr(t.clientX, t.clientY); ptr.over = ptr.touch = true; uvL.set(-9, -9); snd.start(); tc = { x: t.clientX, y: t.clientY, at: performance.now(), mode: '' }; if (overDriver(0.25) || overJumper(0.12)) { press(0.25); tc.mode = 'grab'; e.preventDefault(); } }, { passive: false });
-canvasEl.addEventListener('touchmove', (e) => { if (!tc) return; const t = e.touches[0]; const dx = Math.abs(t.clientX - tc.x); const dy = Math.abs(t.clientY - tc.y); if (!tc.mode && dx + dy > 5) { const want = dx > dy * 1.1 || performance.now() - tc.at > 170; tc.mode = want && press(0.3) ? 'grab' : 'scroll'; } setPtr(t.clientX, t.clientY); if (tc.mode === 'grab') e.preventDefault(); }, { passive: false });
-const touchEnd = () => { if (tc && tc.mode === 'grab') release(); tc = null; ptr.over = false; }; canvasEl.addEventListener('touchend', touchEnd); canvasEl.addEventListener('touchcancel', touchEnd);
+canvasEl.addEventListener('touchstart', (e) => { if (e.touches.length > 1) { release(); tc = null; return; } const t = e.touches[0]; setPtr(t.clientX, t.clientY); ptr.over = ptr.touch = true; uvL.set(-9, -9); snd.start(); tc = { x: t.clientX, y: t.clientY, at: performance.now(), mode: '' }; const tg = target(0.1); if (overDriver(0.25) || overJumper(0.12) || (tg && tg.drag)) { press(0.12, true); tc.mode = 'grab'; e.preventDefault(); } }, { passive: false });
+canvasEl.addEventListener('touchmove', (e) => { if (!tc) return; const t = e.touches[0]; const dx = Math.abs(t.clientX - tc.x); const dy = Math.abs(t.clientY - tc.y); if (!tc.mode && dx + dy > 5) { const want = dx > dy * 1.1 || performance.now() - tc.at > 170; tc.mode = want && press(0.3, true) ? 'grab' : 'scroll'; } setPtr(t.clientX, t.clientY); if (tc.mode === 'grab') e.preventDefault(); }, { passive: false });
+const touchEnd = () => { if (tc && tc.mode === 'grab') release(); else if (tc && !tc.mode) { const tg = target(0.12); if (tg && tg.tap) tg.tap(); } tc = null; ptr.over = false; }; canvasEl.addEventListener('touchend', touchEnd); canvasEl.addEventListener('touchcancel', touchEnd);
 
-$('poke').addEventListener('click', poke); $('fix').addEventListener('click', () => { snd.start(); applyFix(); }); $('again').addEventListener('click', () => { if (reduce) veil(() => { scrollTo({ top: 0, behavior: 'instant' }); reset(); }); else rewind(); });
+$('poke').addEventListener('click', poke); $('fix').addEventListener('click', () => { snd.start(); applyFix(); }); $('again').addEventListener('click', restart);
+$('cut').addEventListener('click', () => driveS.cut()); $('fake').addEventListener('click', () => lockS.throwOne(false)); $('change').addEventListener('click', () => { snd.start(); cityS.tryChange(1); }); $('approve').addEventListener('click', () => { snd.start(); cityS.approve(); }); $('repoke').addEventListener('click', tryPoke);
 $('mute').addEventListener('click', () => { const m = $('mute').getAttribute('aria-pressed') !== 'true'; $('mute').setAttribute('aria-pressed', String(m)); $('mute').textContent = m ? 'Sound off' : 'Sound on'; snd.start(); snd.setMuted(m); });
 if (matchMedia('(pointer: coarse)').matches) $('how-freeze').textContent = 'Everything here is loose. Drag a part sideways to throw it. Swipe up to fly on.';
 
@@ -304,27 +342,50 @@ if (matchMedia('(pointer: coarse)').matches) $('how-freeze').textContent = 'Ever
 const flight = (t) => (t < 0.52 ? 0.84 * (1 - Math.pow(1 - t / 0.52, 2.3)) : 0.84 + 0.16 * (1 - Math.pow(1 - clamp((t - 0.52) / 2.8), 2.4)));
 const _e = new THREE.Euler(); const _s = v3(1, 1, 1);
 function pose(b, k) { const q = clamp((k - b.delay * (1 - k)) / 1); b.pos.lerpVectors(b.start, b.home, q); b.q.slerpQuaternions(b.startQ, b.homeQ, smooth(q)); if (q < 1) b.q.multiply(_q.setFromEuler(_e.set(b.spin.x * q * 6.2832, b.spin.y * q * 6.2832, b.spin.z * q * 6.2832))); }
-let shown = ''; const show = (id) => { if (shown === id) return; shown = id; for (const c of ['intro', 'freeze', 'nic']) $('cap-' + c).classList.toggle('on', c === id); };
+let shown = ''; const show = (id) => { if (shown === id) return; shown = id; for (const c of ['intro', 'freeze', 'nic', 'drive', 'lock', 'city', 'rebuild', 'try', 'end']) $('cap-' + c).classList.toggle('on', c === id); };
 let reducedStop = -1; const _c = v3(0, 0, 0); const pv = v3(0, 0, 0); let acc = 0; let frameNo = 0;
+/** things that happen by themselves when the visitor only scrolls */
+function stops(p, dt) {
+  if (p > 5.35 && atNic > 0.95) applyFix(); if (p > 7.9 && at(5) && !driveS.used) driveS.cut(true); if (p > 10.8 && at(6) && !lockS.used && !lockS.auto) { lockS.auto = true; lockS.throwOne(false, true); } if (at(7)) { if (p > 13.8 && !cityS.tried) cityS.tryChange(1); if (p > 14.4 && !cityS.used) cityS.approve(); }
+  if (!at(5) && Math.abs(camT - 5) > 0.7) driveS.leave(); if (Math.abs(camT - 6) > 0.7) { lockS.leave(); lockS.auto = false; } if (camT < 6.3 && cityS.used) cityS.leave();
+  if (rb > 0 && !rbOn) { rbOn = true; world.endGrab(); if (ropeGrab) { ropeGrab.grab = -1; ropeGrab = null; } for (const b of world.bodies) { b.fromP = (b.fromP || v3(0, 0, 0)).copy(b.pos); b.fromQ = (b.fromQ || new THREE.Quaternion()).copy(b.q); b.late = clamp(b.start.y / 5) * 0.16 + (b.seed % 1) * 0.05; } if (!reduce) snd.rewind(); snd.calm(false); }
+  if (rb <= 0 && rbOn) { rbOn = false; for (const b of world.bodies) { b.pos.copy(b.fromP); b.q.copy(b.fromQ); b.vel.set(0, 0, 0); b.ang.set(0, 0, 0); b.sync(); b.awake = true; b.sb = 1; } heroes.forEach((h) => { h.obj.visible = true; h.obj.scale.setScalar(1); }); snd.calm(true); }
+  s = rbOn ? 1 - smooth(rb / 0.7) : 1;
+  if (rb > 0.985 && !tryS) { tryS = 1; tt = 0; sdPos.copy(TRY_REST); sdGoal.copy(TRY_REST); } if (rb < 0.96 && tryS) { tryS = 0; sdHeld = false; } if (tryS === 1 && p > 18.35 && camT > 7.9) tryPoke(); void dt;
+}
+/** old parts fly back into the case, the light sheet climbs, and below it everything is new */
+const rbEase = (k) => 1 - Math.pow(clamp(k), 2.1);
+function rebuild(dt) {
+  const y = mix(-0.15, mach.top + 0.12, smooth((rb - 0.4) / 0.54)); oldP.constant = -y; newP.constant = y; R.blown.visible = isOut() && rb < 0.95; mach.g.visible = rb > 0.38; scan.visible = rb > 0.385 && rb < 0.95; scan.position.y = y; scan.material.uniforms.uT.value = now; scan.material.uniforms.uI.value = smooth((rb - 0.385) / 0.05) * smooth((0.95 - rb) / 0.03);
+  const kc = smooth((rb - 0.08) / 0.5); cityS.obj.position.lerpVectors(CP, CITY_IN.p, kc); cityS.obj.position.z += Math.sin(kc * Math.PI) * 2.4; cityS.obj.quaternion.slerpQuaternions(CQ, CITY_IN.q, kc); cityS.teal = smooth((rb - 0.62) / 0.25);
+  const up = clamp((rb - 0.9) / 0.1); const u = mach.glass.uniforms; u.uHit.value += dt; const pulse = tryS === 3 ? Math.exp(-tt * 1.6) * 2.6 : 0; mach.led.color.copy(TEAL).multiplyScalar(mix(0.9, 2.3, up) + 0.12 * Math.sin(now * 1.7) + pulse); mach.fans.forEach((f, i) => { f.rotation.z -= dt * (4 + up * 14 + i * 0.6); });
+  if (!rbOn) return;
+  for (const b of world.bodies) { if (b === sdB) continue; const k = clamp((rb - 0.02 - b.late) / 0.46); b.sb = rbEase(k); pose(b, b.sb); const q = smooth(k / 0.25); if (q < 1) { b.pos.lerpVectors(b.fromP, b.pos, q); b.q.slerpQuaternions(b.fromQ, b.q.clone(), q); } if (b.obj) { b.obj.visible = !(k >= 1 && (b.hiddenBefore || b.start.y - 0.5 < y)) && rb < 0.95; b.obj.scale.setScalar(b.hiddenBefore ? Math.max(0.001, Math.min(1, b.sb * 6)) : 1); } }
+  if (tryS === 0) { const k = smooth(rb / 0.96); sdPos.lerpVectors(sdB.fromP, TRY_REST, k); sdDir.copy(sdRest.d); sdB.pos.copy(sdPos); sdB.q.slerpQuaternions(sdB.fromQ, _q.setFromUnitVectors(UP, sdDir), k); }
+}
+function driver(dt) { // second try
+  tt += dt; if (tryS === 1) { if (sdHeld) { const r = aim(); const over = sdPos.x > -2.5 && sdPos.x < 2.7 && sdPos.y < 5; plane.set(_b.set(0, 0, 1), -(over ? 1.3 : 2.9)); if (r.intersectPlane(plane, _a)) sdGoal.copy(_a); if (over && sdPos.z < 1.62) { tryAt.set(clamp(sdPos.x, -2, 2.1), clamp(sdPos.y, 0.5, 4.5), 1.18); tryPoke(); return; } } else { sdGoal.copy(TRY_REST); if (!reduce) { sdGoal.y += Math.sin(now * 1.1) * 0.06; sdGoal.x += ndc.x * 0.14; } } sdPos.lerp(sdGoal, 1 - Math.exp(-dt * (sdHeld ? 15 : 4))); sdDir.lerp(sdHeld ? pokeDir : sdRest.d, 1 - Math.exp(-dt * 7)).normalize(); }
+  else if (tryS === 2) { const k = clamp(tt / 0.36); _a.copy(tryAt); _a.z += 1.1 * (1 - k * k); sdPos.lerp(_a, 1 - Math.exp(-dt * 16)); sdDir.lerp(pokeDir, 1 - Math.exp(-dt * 12)).normalize(); if (tt > 0.36) hitGlass(); }
+  else { sdV.y -= dt * 4.5; sdPos.addScaledVector(sdV, dt); sdDir.applyAxisAngle(_b.set(0.5, 0.3, -1).normalize(), dt * 9); sd.visible = tt < 1.7 && !reduce; }
+  if (tryS !== 3) sd.visible = true; sdB.pos.copy(sdPos); sdB.q.setFromUnitVectors(UP, sdDir);
+}
 function update(dt) {
   now += dt; stT += dt; const p = prog();
   // pointer motion in screen space drives smoke, dust and sparks
   uvP.set(ptr.x / W, 1 - ptr.y / H); if (!ptr.over) uvL.set(-9, -9); if (uvL.x < -1) uvV.set(0, 0); else uvV.copy(uvP).sub(uvL).divideScalar(Math.max(dt, 0.004)).multiplyScalar(0.2); if (uvV.length() > 0.7) uvV.setLength(0.7); uvL.copy(ptr.over ? uvP : uvL); ptr.speed = uvV.length(); flow.update(ptr.over ? uvP : uvL, uvV, W / H, dt);
 
   if (state === 'idle') {
-    introK += ((sdHeld ? 0.75 : clamp(p / 0.045)) - introK) * (1 - Math.exp(-dt * 3.2)); setShot(shot, INTRO, PUSH, smooth(introK)); if (p > 0.05) { if (reduce) { state = 'poke'; stT = 0.3; } else poke(); }
+    introK += ((sdHeld ? 0.75 : clamp(p / 0.3)) - introK) * (1 - Math.exp(-dt * 3.2)); setShot(shot, INTRO, PUSH, smooth(introK)); if (p > 0.33) { if (reduce) { state = 'poke'; stT = 0.3; } else poke(); }
   } else if (state === 'poke') {
     introK += (1 - introK) * (1 - Math.exp(-dt * 5)); setShot(shot, INTRO, PUSH, smooth(introK)); if (stT > 0.95) { if (reduce) { state = 'hold'; veil(boom); } else boom(); }
   } else if (state === 'boom') {
     s = reduce ? 1 : flight(stT); const k = 1 - Math.pow(1 - clamp(stT / 1.5), 4); setShot(shot, camFrom, PATH[0], k); if (stT > 3.35) { state = 'frozen'; s = 1; camU = 0; for (const b of world.bodies) { b.pos.copy(b.home); b.q.copy(b.homeQ); b.sync(); } }
   } else if (state === 'frozen') {
-    const a = Math.max(0.055, Math.min(boomP + 0.01, 0.1)); let u = clamp((p - a) / (nicAt - a));
-    if (reduce) { const st = Math.round(u * 4) / 4; if (st !== reducedStop) { const first = reducedStop < 0; reducedStop = st; if (first) camU = st; else veil(() => { camU = st; }); } } else { camU += (u - camU) * (1 - Math.exp(-dt * 2.6)); const mx = dt * 0.34; void mx; }
-    pathShot(camU, shot); if (p > 0.955 && atNic > 0.95) applyFix();
-  } else if (state === 'rewind') {
-    const k = clamp(stT / 2.2); const e = k * k * (3 - 2 * k); s = 1 - e; setShot(shot, camFrom, INTRO, e); introK = 0; if (k >= 1) reset();
+    const T = goal(p); let rt = clamp((p - RB[0]) / (RB[1] - RB[0]));
+    if (reduce) { const st = Math.round(T); if (st !== reducedStop) { const first = reducedStop < 0; reducedStop = st; const go = () => { camT = st; rb = st > 7 ? 1 : 0; }; if (first) go(); else veil(go); } rt = rb; } else { camT += (T - camT) * (1 - Math.exp(-dt * 2.6)); rb += (rt - rb) * (1 - Math.exp(-dt * 3.4)); if (Math.abs(rt - rb) < 0.0006) rb = rt; }
+    pathShot(camT / (PATH.length - 1), shot); stops(p, dt);
   }
-  atNic = isOut() ? smooth((camU - 0.86) / 0.13) : 0; show(state === 'idle' ? 'intro' : state === 'frozen' ? (camU > 0.9 ? 'nic' : camU < 0.17 ? 'freeze' : '') : state === 'boom' && stT > 1.7 ? 'freeze' : '');
+  camU = camT / 4; near5 = [4, 5, 6, 7].map(nearStop); atNic = near5[0]; const say = (i, id) => Math.abs(camT - i) < 0.3 && id; show(state === 'idle' ? 'intro' : state === 'boom' && stT > 1.7 ? 'freeze' : state !== 'frozen' ? '' : camT < 0.68 ? 'freeze' : rb > 0.985 ? (reduce && p < 17.6 && tryS !== 3 ? 'rebuild' : tryS === 3 && (tt > 1.9 || reduce) ? 'end' : tryS === 1 ? 'try' : '') : rb > 0.1 ? 'rebuild' : say(4, 'nic') || say(5, 'drive') || say(6, 'lock') || (rb < 0.03 && say(7, 'city')) || '');
 
   // screwdriver
   if (state === 'idle' || state === 'poke') {
@@ -336,38 +397,47 @@ function update(dt) {
     R.fanBlades.rotation.z += dt * 0.0;
   }
 
+  if (state === 'frozen') { rebuild(dt); lockS.group.visible = plugM.visible = rb < 0.12; const r = aim(); cityS.obj.visible = camT > 5.5 && (camT > 6.05 || rb > 0); if (camT > 3.6 && rb < 0.95) driveS.update(dt, at(5) && rb <= 0, r, now); if (camT > 4.8 && rb < 0.12) lockS.update(dt, at(6), r, now); if (cityS.obj.visible) cityS.update(dt, at(7) && rb < 0.03, now); }
+
   // debris
-  if (state === 'boom') { for (const b of world.bodies) { pose(b, s); } } else if (state === 'rewind') { const k = smooth(stT / 0.5); for (const b of world.bodies) { pose(b, s); if (k < 1) { b.pos.lerpVectors(b.fromP, b.pos, k); b.q.slerpQuaternions(b.fromQ, b.q.clone(), k); } } } else if (state === 'idle' || state === 'poke') { if (!camInit || heroes[0].pos.distanceToSquared(heroes[0].start) > 1e-6) for (const b of world.bodies) if (b !== sdB) { b.pos.copy(b.start); b.q.copy(b.startQ); } } else {
+  if (state === 'boom') { for (const b of world.bodies) { pose(b, s); } } else if (rbOn) { if (tryS) driver(dt); } else if (state === 'idle' || state === 'poke') { if (!camInit || heroes[0].pos.distanceToSquared(heroes[0].start) > 1e-6) for (const b of world.bodies) if (b !== sdB) { b.pos.copy(b.start); b.q.copy(b.startQ); } } else {
     if (world.grab || ropeGrab) { const r = aim(); camera.getWorldDirection(fwd); const t = grabDist / Math.max(0.2, r.direction.dot(fwd)); _a.copy(r.origin).addScaledVector(r.direction, t); if (world.grab) world.grab.target.copy(_a); else ropeGrab.target.copy(_a); }
     // brushing past light parts nudges them
     if (!holding() && ptr.over && ptr.speed > 0.05) { const r = aim(); _b.set(uvV.x * W / H, uvV.y, 0).applyQuaternion(camera.quaternion); for (const b of world.bodies) { if (b.mass > 1.1) continue; const t = _a.copy(b.pos).sub(r.origin).dot(r.direction); if (t < 0.4 || t > 9) continue; const d = Math.sqrt(r.distanceSqToPoint(b.pos)); const rr = b.radius + 0.16; if (d < rr) { const f = (1 - d / rr) * dt * 16; b.vel.addScaledVector(_b, f); b.ang.addScaledVector(_a.copy(_b).cross(r.direction), -f * 3.4); b.wake(); } } for (const c of ropes) c.rope.p.forEach((q, i) => { const d = r.distanceSqToPoint(q); if (d < 0.05) c.rope.v[i].addScaledVector(_b, dt * 22); }); }
     acc = Math.min(acc + dt, 0.05); while (acc >= 1 / 120) { world.step(1 / 120); acc -= 1 / 120; }
   }
-  const alive = reduce ? 0 : isOut() ? 1 : 0; let any = 0;
-  for (const b of heroes) { b.obj.position.copy(b.pos); b.obj.quaternion.copy(b.q); if (alive && b !== nicB) { b.obj.position.y += Math.sin(now * 0.35 + b.seed) * 0.016; } }
-  if (state !== 'idle' && state !== 'poke') for (const q of sets) { const arr = q.meshes[0].instanceMatrix; q.items.forEach((b, i) => { _c.copy(b.pos); if (alive) { _c.y += Math.sin(now * 0.4 + b.seed) * 0.014; _c.x += Math.cos(now * 0.31 + b.seed * 2) * 0.01; } _s.setScalar(b.scale * Math.min(1, 0.02 + s * 1.6)); _m.compose(_c, b.q, _s); _m.toArray(arr.array, i * 16); }); arr.needsUpdate = true; any++; }
+  const alive = reduce || rbOn ? 0 : isOut() ? 1 : 0; let any = 0;
+  for (const b of heroes) { b.obj.position.copy(b.pos); b.obj.quaternion.copy(b.q); if (alive && b !== nicB && b !== hddB && b !== lockB) { b.obj.position.y += Math.sin(now * 0.35 + b.seed) * 0.016; } }
+  if (rbOn) { const v = rb < 0.72; if (sets[0].meshes[0].visible !== v) sets.forEach((q) => q.meshes.forEach((m) => { m.visible = v; })); } else if (state === 'frozen' && !sets[0].meshes[0].visible) sets.forEach((q) => q.meshes.forEach((m) => { m.visible = true; }));
+  if (state !== 'idle' && state !== 'poke' && !(rbOn && rb > 0.72)) for (const q of sets) { const arr = q.meshes[0].instanceMatrix; q.items.forEach((b, i) => { _c.copy(b.pos); if (alive) { _c.y += Math.sin(now * 0.4 + b.seed) * 0.014; _c.x += Math.cos(now * 0.31 + b.seed * 2) * 0.01; } _s.setScalar(b.scale * Math.min(1, 0.02 + (rbOn ? b.sb : s) * 1.6) * (rbOn && b.sb < 0.02 ? 0 : 1)); _m.compose(_c, b.q, _s); _m.toArray(arr.array, i * 16); }); arr.needsUpdate = true; any++; }
   if (nicB.obj.visible) nicB.obj.updateMatrixWorld();
   // cables
-  const ns = s; for (const c of ropes) { const r = c.rope; if (state === 'frozen') { const n = 2; for (let i = 0; i < n; i++) r.step(Math.max(dt, 0.004) / n); } else if (state !== 'idle' || !c.done) { for (let i = 0; i < r.n; i++) { const f = i / r.n; const k = clamp(ns * (1.0 + 0.25 * (1 - f))); r.p[i].lerpVectors(r.starts[i], r.homes[i], k); if (ns > 0 && ns < 1) r.p[i].addScaledVector(_a.set(Math.sin(f * 9 - ns * 22), Math.cos(f * 7 + ns * 18), Math.sin(f * 8 + ns * 15)), (1 - ns) * ns * 1.3 * f); r.v[i].set(0, 0, 0); } if (r.pinA && state !== 'idle' && state !== 'poke') r.p[0].copy(r.pinA()); } if (state !== 'idle' || !c.done) c.draw(); c.done = state === 'idle'; }
+  const ns = s; const rv = !rbOn || s > 0.03; for (const c of ropes) { const r = c.rope; if (c.mesh.visible !== rv) { c.mesh.visible = rv; if (c.end) c.end.visible = rv; } if (!rv) continue; if (state === 'frozen' && !rbOn) { const n = 2; for (let i = 0; i < n; i++) r.step(Math.max(dt, 0.004) / n); } else if (state !== 'idle' || !c.done) { for (let i = 0; i < r.n; i++) { const f = i / r.n; const k = clamp(ns * (1.0 + 0.25 * (1 - f))); r.p[i].lerpVectors(r.starts[i], r.homes[i], k); if (ns > 0 && ns < 1) r.p[i].addScaledVector(_a.set(Math.sin(f * 9 - ns * 22), Math.cos(f * 7 + ns * 18), Math.sin(f * 8 + ns * 15)), (1 - ns) * ns * 1.3 * f); r.v[i].set(0, 0, 0); } if (r.pinA && state !== 'idle' && state !== 'poke') r.p[0].copy(r.pinA()); } if (state !== 'idle' || !c.done) c.draw(); c.done = state === 'idle'; }
 
   // the hands-on fix
   if (state === 'frozen' || state === 'boom') {
     updateCall(dt, atNic > 0.6); if (call.drag) { const q = nicRay(); jt.set(clamp(q.x, 0.05, 0.75), clamp(q.y, 0.02, 0.56), JZ + 0.2); if (Math.abs(jt.x - nowX) < 0.05 && Math.abs(jt.y - NIC.pinY) < 0.08) { release(); if (!call.fixed) applyFix(); } }
     jump.position.lerp(jt, 1 - Math.exp(-dt * (call.drag ? 26 : 20))); jump.rotation.z += ((call.drag ? (jt.x - jump.position.x) * -1.6 : 0) - jump.rotation.z) * 0.25; jump.userData.mat.emissiveIntensity = call.fixed ? 0.05 : 0.12 + atNic * (0.3 + 0.3 * Math.sin(now * 3.4));
-    nicLight.intensity = isOut() && s > 0.5 ? nlI : 0; if (s > 0.5) { nicLight.position.copy(nlp).applyQuaternion(nicB.q).add(nicB.pos); nicLight.distance = 1.6; }
+    nicLight.intensity = isOut() && s > 0.5 ? nlI * near5[0] : 0; if (s > 0.5) { nicLight.position.copy(nlp).applyQuaternion(nicB.q).add(nicB.pos); nicLight.distance = 1.6; }
+  }
+  if (state === 'frozen') { // one small light serves whichever stop is in view
+    if (camT > 4.5 && rb < 0.3) { const i = camT < 5.5 ? 5 : camT < 6.5 ? 6 : 7; const n = nearStop(i) * (1 - clamp(rb * 5)); nicLight.distance = i === 7 ? 3.4 : 2.2; nicLight.color.setRGB(1, 0.42, 0.12); if (i === 5) { nicLight.position.copy(dw(0.75, 0.75, 1.1)); nicLight.intensity = n * (0.7 + 1.3 * driveS.power); } else if (i === 6) { nicLight.position.copy(lw(0, 0.1, 1.0)); let h = 0; for (const q of lockS.hits) h = Math.max(h, Math.exp(-q.z * 4)); nicLight.intensity = n * (1 + h * 9 + lockS.run * 5); } else { nicLight.position.copy(cw(0, 0, 0.9)); nicLight.color.setRGB(1, 0.66, 0.36); nicLight.intensity = n * 2; } }
+    else if (rb >= 0.3) { nicLight.position.set(0.1, clamp(scan.position.y, 0.4, 2.9), 1.7); nicLight.color.copy(TEAL); nicLight.distance = 8; nicLight.intensity = smooth((rb - 0.38) / 0.1) * (tryS === 3 ? 6 + Math.exp(-tt * 2) * 30 : 7); }
   }
   const tagOn = atNic > 0.92 && !call.fixed && !call.drag && state === 'frozen'; $('tag').classList.toggle('on', tagOn); if (tagOn || atNic > 0.5) { _a.copy(jump.position); _a.y += 0.36; _a.applyQuaternion(nicB.q).add(nicB.pos).project(camera); $('tag').style.transform = `translate(${((_a.x + 1) / 2) * W}px, ${((1 - _a.y) / 2) * H}px) translate(-50%, -100%)`; }
 
   // light
-  const o = isOut() || state === 'rewind' ? s : 0; flash *= Math.exp(-dt * 8); shake *= Math.exp(-dt * 2.9); if (state === 'boom' && stT > 0.6) shake *= Math.exp(-dt * 5);
-  scene.environmentIntensity = mix(0.4, 0.46, o) + atNic * 0.32; sun.intensity = mix(9, 2.4, o); key.intensity = mix(1.35, 2.3, o) + atNic * 0.9; ember.intensity = o * 30 + flash * 420; if (state === 'boom' && stT < 0.1) psuGlow.intensity = 0; if (state === 'idle') psuGlow.position.set(-1.2, 3.1, 0.5); shaft.material.uniforms.uI.value = mix(1.5, 0.55, o); shaft.material.uniforms.uT.value = now;
-  const on = R.screen.uniforms.uOn; on.value = o > 0.02 ? Math.max(0, on.value - dt * 3.4) : Math.min(1, on.value + dt * 2); if (o < 0.5) { nicLight.position.copy(crtHome); nicLight.distance = 9; nicLight.color.set(0xff9436); nicLight.intensity = 6 * on.value * (0.96 + 0.04 * Math.sin(now * 47)); } R.screen.uniforms.uT.value = now;
-  smoke.u.uA.value = clamp(o * 2.5); smoke.u.uHeat.value = mix(0.8, 0.34, isOut() ? clamp(camU * 2.6) : 0) + 0.05 * Math.sin(now * 0.7) + flash * 2 + (1 - o) * 1.5; smoke.u.uAmb.value = 0.2; if (o > 0) smoke.update(s, now);
-  if (state !== 'poke') sparks.u.uI.value = isOut() || state === 'rewind' ? 1 : 0; sparks.update(dt, s, state !== 'frozen', aim(), state === 'frozen' && ptr.over ? ptr.speed * 2.4 : 0); dust.material.uniforms.uT.value = now;
+  const o = isOut() ? s : 0; let nk = 0; let subj = NP; near5.forEach((n, i) => { if (n > nk) { nk = n; subj = SUBJ[4 + i]; } }); nk *= 1 - clamp(rb * 3); flash *= Math.exp(-dt * 8); shake *= Math.exp(-dt * 2.9); if (state === 'boom' && stT > 0.6) shake *= Math.exp(-dt * 5);
+  scene.environmentIntensity = mix(0.4 + 0.22 * clamp((rb - 0.5) * 3), 0.46, o) + nk * 0.32; sun.intensity = mix(9, 2.4, o); key.intensity = mix(1.35, 2.3, o) + nk * 0.9; ember.intensity = o * 30 + flash * 420; if (state === 'boom' && stT < 0.1) psuGlow.intensity = 0; if (state === 'idle') psuGlow.position.set(-1.2, 3.1, 0.5); shaft.material.uniforms.uI.value = mix(1.5, 0.55, o); shaft.material.uniforms.uT.value = now;
+  const on = R.screen.uniforms.uOn; on.value = o > 0.02 ? Math.max(0, on.value - dt * 3.4) : Math.min(1, on.value + dt * 2); if (o < 0.5 && !rbOn) { nicLight.position.copy(crtHome); nicLight.distance = 9; nicLight.color.set(0xff9436); nicLight.intensity = 6 * on.value * (0.96 + 0.04 * Math.sin(now * 47)); } R.screen.uniforms.uT.value = now; if (isOut()) { const fixedUp = rb > 0.62; R.screen.uniforms.uNew.value = fixedUp ? 1 : 0; R.screen.uniforms.uCr.value = 1 - smooth((rb - 0.45) / 0.2); if (R.kWhole.visible !== fixedUp) { R.kWhole.visible = fixedUp; R.kBlown.visible = !fixedUp; } }
+  { const off = isOut() && rb < 0.8 && !(state === 'boom' && stT < 0.35) ? 1 : 0; const l0 = leverT; leverT += (off - leverT) * (1 - Math.exp(-dt * 16)); if (l0 < 0.5 && leverT >= 0.5) snd.click(); R.lever.rotation.x = leverT * 2.5; }
+  rattle *= Math.exp(-dt * 3.2); if (!reduce) { R.crt.position.y = 1.92 + Math.abs(Math.sin(now * 27)) * rattle * 0.09; R.crt.rotation.z = Math.sin(now * 31) * rattle * 0.02; R.kb.position.y = Math.abs(Math.sin(now * 33 + 1)) * rattle * 0.14; R.kb.rotation.x = Math.sin(now * 29) * rattle * 0.03; }
+  smoke.u.uA.value = clamp(o * 2.5); smoke.u.uHeat.value = mix(0.8, 0.34, isOut() ? clamp(camU * 2.6) * (1 - clamp(rb * 2)) : 0) + 0.05 * Math.sin(now * 0.7) + flash * 2 + (1 - o) * 1.5; smoke.u.uAmb.value = 0.2; if (o > 0) smoke.update(s, now);
+  if (state !== 'poke') sparks.u.uI.value = !isOut() ? 0 : rbOn && s > 0.02 ? smooth(s / 0.3) : 1; sparks.update(dt, s, state !== 'frozen' || rbOn, aim(), state === 'frozen' && ptr.over ? ptr.speed * 2.4 : 0); dust.material.uniforms.uT.value = now;
 
   // camera
   if (!camInit) { copyShot(cur, shot); camInit = true; } copyShot(cur, shot);
-  const asp = W / H; const narrow = clamp((1.25 - asp) / 0.75); const nk = atNic; const wantH = 2 * Math.tan(THREE.MathUtils.degToRad(cur.fov / 2)); let fov = cur.fov; let pull = 1;
+  const asp = W / H; const narrow = clamp((1.25 - asp) / 0.75); const wantH = 2 * Math.tan(THREE.MathUtils.degToRad(cur.fov / 2)); let fov = cur.fov; let pull = 1;
   if (asp < 1.5) { const need = (wantH * 1.5 * cur.k * 0.8) / asp; const f2 = THREE.MathUtils.radToDeg(2 * Math.atan(need / 2)); fov = clamp(Math.max(cur.fov, f2), cur.fov, mix(52, 46, nk)); pull = Math.max(1, need / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)))); }
   camera.fov = fov; camera.aspect = asp; camera.near = 0.05; camera.position.copy(cur.l).addScaledVector(_a.copy(cur.p).sub(cur.l), pull); if (camera.position.z > 15) camera.position.z = 15;
   if (!reduce) { const px = ptr.over && !ptr.touch ? ndc.x : 0; const py = ptr.over && !ptr.touch ? ndc.y : 0; pv.x += (px - pv.x) * Math.min(1, dt * 2.2); pv.y += (py - pv.y) * Math.min(1, dt * 2.2); const amp = mix(0.24, 0.1, nk); _b.set(pv.x * amp + Math.sin(now * 0.23) * 0.05, pv.y * amp * 0.6 + Math.sin(now * 0.31) * 0.035, 0); camera.lookAt(cur.l); camera.position.add(_b.applyQuaternion(camera.quaternion)); camera.position.add(_b.set(Math.sin(now * 71), Math.sin(now * 83 + 1), Math.sin(now * 59 + 2)).multiplyScalar(shake * 0.16)); }
@@ -375,31 +445,39 @@ function update(dt) {
   const sx = cur.sx * (1 - narrow); const sy = mix(cur.sy, -0.17 - nk * 0.05, narrow); camera.projectionMatrix.elements[8] += sx * 2; camera.projectionMatrix.elements[9] += sy * 2; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   // shadows stay sharp by following the focus point
   // on lighter setups one shadow-casting light plays the sun first, then becomes the key light behind the flash
-  const swap = !strong && o < 0.02; const rad = swap ? 8 : mix(5.5, 1.7, nk); const kc = key.shadow.camera; if (Math.abs(kc.right - rad) > 0.05) { kc.left = kc.bottom = -rad; kc.right = kc.top = rad; kc.updateProjectionMatrix(); }
-  const kt = key.target.position; const st = sun.target.position; kt.copy(cur.l).lerp(NP, nk); if (o > 0 && nk < 0.5) kt.z += 2; key.position.copy(kt).add(_a.set(5.2, 8.5, 7.5)); st.set(-0.8, 0.6, 1.6); sun.position.set(-8.6, 10.6, -10.2); key.color.set(0xffd9b8); sun.color.set(0xff8a3c);
+  const swap = !strong && o < 0.02; const rad = swap ? 8 : mix(5.5, subj === CP ? 2.3 : 1.7, nk); const kc = key.shadow.camera; if (Math.abs(kc.right - rad) > 0.05) { kc.left = kc.bottom = -rad; kc.right = kc.top = rad; kc.updateProjectionMatrix(); }
+  const kt = key.target.position; const st = sun.target.position; kt.copy(cur.l).lerp(subj, nk); if (o > 0 && nk < 0.5) kt.z += 2; key.position.copy(kt).add(_a.set(5.2, 8.5, 7.5)); st.set(-0.8, 0.6, 1.6); sun.position.set(-8.6, 10.6, -10.2); key.color.set(0xffd9b8); sun.color.set(0xff8a3c);
   if (swap) { _a.copy(key.position); key.position.copy(sun.position); sun.position.copy(_a); _a.copy(kt); kt.copy(st); st.copy(_a); key.color.set(0xff8a3c); sun.color.set(0xffd9b8); const i = key.intensity; key.intensity = sun.intensity; sun.intensity = i; }
   key.target.updateMatrixWorld(); sun.target.updateMatrixWorld();
   // shadow maps take turns; the frozen scene barely moves
-  frameNo++; sun.shadow.autoUpdate = key.shadow.autoUpdate = false; sun.shadow.needsUpdate = strong; key.shadow.needsUpdate = strong || frameNo < 4 || state === 'boom' || frameNo % (state === 'frozen' && !world.bodies.some((b) => b.awake) ? 5 : 2) === 1;
-  if (ptr.over && isOut()) { const r = aim(); _a.copy(r.origin).addScaledVector(r.direction, clamp(cur.f * pull * 0.8, 1.2, 6)); torch.position.lerp(_a, Math.min(1, dt * 10)); torch.intensity += (mix(1.5, 0.5, nk) - torch.intensity) * dt * 4; } else torch.intensity *= Math.exp(-dt * 3);
-  const df = post.mDof.uniforms; df.focus.value = cur.f * pull; df.aper.value = cur.a * mix(1.4, 3.2, clamp(cur.f / 9)) ; const fu = post.mFinal.uniforms; fu.uT.value = now % 10; fu.flash.value = reduce ? 0 : flash * 1.1; fu.expo.value = mix(1.5, 1.12, o); fu.ca.value = 0.01 + shake * 0.05; fu.bloom.value = 0.085 + flash * 0.1;
-  hoverT -= dt; if (hoverT < 0 && !holding()) { hoverT = 0.08; canvasEl.classList.toggle('can-grab', ptr.over && !ptr.touch && (overDriver() || overJumper() || (state === 'frozen' && !!pick(0.05)))); }
+  frameNo++; sun.shadow.autoUpdate = key.shadow.autoUpdate = false; sun.shadow.needsUpdate = strong; key.shadow.needsUpdate = strong || frameNo < 4 || state === 'boom' || (rbOn && rb < 0.99) || frameNo % (state === 'frozen' && !world.bodies.some((b) => b.awake) ? 5 : 2) === 1;
+  if (ptr.over && isOut() && rb < 0.3) { const r = aim(); _a.copy(r.origin).addScaledVector(r.direction, clamp(cur.f * pull * 0.8, 1.2, 6)); torch.position.lerp(_a, Math.min(1, dt * 10)); torch.intensity += (mix(1.5, 0.5, nk) - torch.intensity) * dt * 4; } else torch.intensity *= Math.exp(-dt * 3);
+  const df = post.mDof.uniforms; df.focus.value = cur.f * pull; df.aper.value = cur.a * mix(1.4, 3.2, clamp(cur.f / 9)) ; const fu = post.mFinal.uniforms; fu.uT.value = now % 10; fu.flash.value = reduce ? 0 : flash * 1.1; wave.t += dt; { const w = fu.sh.value; w.w = reduce ? 0 : wave.k * Math.exp(-wave.t * 2.4); if (w.w > 0.02) { _a.copy(wave.p).project(camera); w.set(_a.x / 2 + 0.5, _a.y / 2 + 0.5, wave.t * 1.5, w.w); } else w.w = 0; } fu.expo.value = mix(1.5, 1.12, o); fu.ca.value = 0.01 + shake * 0.05; fu.bloom.value = 0.085 + flash * 0.1;
+  hoverT -= dt; if (hoverT < 0 && !holding()) { hoverT = 0.08; canvasEl.classList.toggle('can-grab', ptr.over && !ptr.touch && (overDriver() || overJumper() || !!target(0) || (state === 'frozen' && !rbOn && !!pick(0.05)))); }
 }
 let prev = performance.now(); let slow = 0; let quick = 0; let climbs = 0; let frames = 0; const stats = { ms: 0 };
 let paused = false;
 function frame(t) {
   requestAnimationFrame(frame); if (document.hidden || paused) { prev = t; return; } const raw = (t - prev) / 1000; prev = t; update(clamp(raw, 0.001, 0.05)); post.render(scene, camera, smoke); stats.ms = mix(stats.ms, raw * 1000, 0.05);
   // drop resolution rather than frames
-  if (++frames > 90 && raw < 0.2) { slow = raw > 0.0225 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 45 && scale > 0.66) { scale *= 0.84; slow = 0; quick = 0; resize(); }
+  if (++frames > 90 && raw < 0.2) { slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 70 && scale > 0.6 && state !== 'boom' && state !== 'poke') { scale *= 0.84; slow = 0; quick = 0; resize(); }
     // and climb back after a passing hiccup, a limited number of times
-    quick = raw < 0.019 ? quick + 1 : Math.max(0, quick - 4); if (quick > 260 && scale < 1 && climbs < 3) { scale = Math.min(1, scale / 0.84); quick = 0; climbs++; resize(); } }
+    quick = raw < 0.0145 ? quick + 1 : Math.max(0, quick - 4); if (quick > 400 && scale < 1 && climbs < 2 && state === 'frozen') { scale = Math.min(1, scale / 0.84); quick = 0; climbs++; resize(); } }
 }
-if (params.has('debug')) window.__x = { THREE, scene, camera, world, heroes, ropes, post, sparks, smoke, call, renderer, stats, nicB, jump, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get s() { return s; }, get camU() { return camU; }, get scale() { return scale; }, strong, get atNic() { return atNic; }, sdPos };
+if (params.has('debug')) window.__x = { THREE, scene, camera, world, heroes, ropes, post, sparks, smoke, call, renderer, stats, nicB, jump, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get s() { return s; }, get camT() { return camT; }, get rb() { return rb; }, get tryS() { return tryS; }, driveS, lockS, cityS, mach, VIEWS, PATH, R, get scale() { return scale; }, strong, get atNic() { return atNic; }, sdPos };
 performance.mark('t_setup');
 history.scrollRestoration = 'manual'; scrollTo(0, 0);
 try { // compile everything up front so the blast itself never stutters
   const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.setRenderTarget(post.main); const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(smoke.scene, camera), renderer.compileAsync(flow.scene, flow.cam), post.warm()]; renderer.setRenderTarget(null); // the driver builds these side by side
   hid.forEach((o) => { o.visible = false; }); await Promise.all(jobs); performance.mark('t_shaders');
-  update(0.016); R.blown.visible = true; sets.forEach((q) => q.meshes.forEach((m) => { m.visible = true; })); heroes.forEach((h) => { h.obj.visible = true; }); post.render(scene, camera, smoke); hideBefore(); R.blown.visible = false;
+  // rehearse the frozen moment once with everything switched on: uploads and first draws happen behind the loading screen
+  update(0.016); state = 'frozen'; s = 1; for (const b of world.bodies) { b.pos.copy(b.home); b.q.copy(b.homeQ); b.sync(); b.awake = false; } update(0.016);
+  const back = []; scene.traverse((o) => { if (o.isLight) return; back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); smoke.u.uA.value = 1; sparks.u.uI.value = 1; key.shadow.needsUpdate = sun.shadow.needsUpdate = true; post.render(scene, camera, smoke); for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f; }
+  R.blown.visible = true; for (const h of heroes) h.obj.visible = true; for (const q of sets) q.meshes.forEach((m) => { m.visible = true; }); smoke.u.uA.value = 1;
+  const gl = renderer.getContext(); const px = new Uint8Array(4); const sync = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; const time = () => { const t = performance.now(); key.shadow.needsUpdate = true; post.render(scene, camera, smoke); sync(); return performance.now() - t; };
+  sync(); time(); const ms = [time(), time(), time()].sort((x, y) => x - y)[1]; if (ms > 16) { scale = clamp(Math.sqrt(20 / ms), 0.6, 1); resize(); time(); } stats.probe = ms; // pick the resolution now, not in the middle of the blast
+  boomP = 0; reducedStop = -1; reset(); shown = 'x'; stT = 0; update(0.001);
 } catch (e) { console.error(e); }
+// paint every caption once, all but invisible, so the browser does not do it in the middle of a camera move
+const soon = (ms) => new Promise((r) => setTimeout(r, ms)); document.body.classList.add('warm'); await Promise.race([document.fonts.ready, soon(600)]); for (let i = 0; i < 3; i++) await Promise.race([new Promise(requestAnimationFrame), soon(120)]); document.body.classList.remove('warm');
 performance.mark('t_compiled'); document.body.classList.remove('loading'); prev = performance.now(); requestAnimationFrame(frame);

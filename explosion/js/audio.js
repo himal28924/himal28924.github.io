@@ -1,4 +1,7 @@
 // All sound is synthesised. Struck parts ring with a few inharmonic partials, like real metal and glass.
+// the room echo and the noise are drawn up while the page loads, so the first sound never stalls a frame
+const NOISE = Float32Array.from({ length: 48000 * 4 }, () => Math.random() * 2 - 1); let nb;
+const IR = [0, 1].map((c) => { const len = 48000 * 2.6 | 0; const d = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += (NOISE[(i + c * 60000) % NOISE.length] - lp) * (0.55 - 0.45 * t); const q = 1 - t; d[i] = lp * q * q * q; } return d; });
 let ctx, master, verb, dry, hum, buzz, muted = false;
 const last = {};
 export function start() {
@@ -7,8 +10,8 @@ export function start() {
   ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; master.connect(comp).connect(ctx.destination);
   dry = ctx.createGain(); dry.connect(master);
-  const len = ctx.sampleRate * 3.2; const ir = ctx.createBuffer(2, len, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += ((Math.random() * 2 - 1) - lp) * (0.55 - 0.45 * t); d[i] = lp * Math.pow(1 - t, 3.2); } }
+  const len = IR[0].length; const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) ir.copyToChannel(IR[c], c);
   verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.55; verb.connect(wet).connect(master);
   // the frozen moment: a low, slowly beating hum
   hum = ctx.createGain(); hum.gain.value = 0; hum.connect(master);
@@ -18,7 +21,7 @@ export function start() {
   buzz = ctx.createGain(); buzz.gain.value = 0; const bf = ctx.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.value = 900; bf.connect(buzz).connect(dry);
   for (const fr of [50, 100.3, 150]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; const g = ctx.createGain(); g.gain.value = 0.3; o.connect(g).connect(bf); o.start(); }
 }
-function noiseSrc(dur, loop) { const l = ctx.sampleRate * dur; const b = ctx.createBuffer(1, l, ctx.sampleRate); const d = b.getChannelData(0); for (let i = 0; i < l; i++) d[i] = Math.random() * 2 - 1; const s = ctx.createBufferSource(); s.buffer = b; s.loop = !!loop; return s; }
+function noiseSrc(dur, loop) { if (!nb) { nb = ctx.createBuffer(1, NOISE.length, ctx.sampleRate); nb.copyToChannel(NOISE, 0); } const s = ctx.createBufferSource(); s.buffer = nb; s.loop = true; if (!loop) { s.loopStart = Math.random() * 2; s.loopEnd = nb.duration; } return s; }
 function env(node, v, a, d, to = [dry, verb], t0 = 0) { const g = ctx.createGain(); const t = ctx.currentTime + t0; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); node.connect(g); to.forEach((n) => g.connect(n)); node.start(t); node.stop(t + a + d + 0.05); return t; }
 function burst(v, d, type, f0, f1, q = 0.7, t0 = 0) { const s = noiseSrc(d + 0.1); const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; const t = ctx.currentTime + t0; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); const g = ctx.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f).connect(g); g.connect(dry); g.connect(verb); s.start(t); s.stop(t + d + 0.05); }
 function modes(base, set, v, t0 = 0) { for (const [r, g, d] of set) { const o = ctx.createOscillator(); o.frequency.value = base * r * (1 + (Math.random() - 0.5) * 0.012); env(o, v * g, 0.001, d, [dry, verb], t0); } }
@@ -53,3 +56,10 @@ export function tick(up) { if (live()) { const o = ctx.createOscillator(); o.typ
 export function fixed() { if (live()) [523.25, 783.99, 1046.5, 1567.98].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; env(o, 0.1, 0.004, 0.9, [dry, verb], 0.06 + i * 0.045); }); }
 export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.03); }
 document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
+/** a guarded "no": two short low notes */
+export function denied() { if (live()) [196, 147].forEach((f, i) => { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; env(o, 0.2, 0.004, 0.16, [dry, verb], i * 0.09); }); }
+const sweep = (a, b, d, v) => { if (!live()) return; const o = ctx.createOscillator(); o.type = 'sawtooth'; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const t = ctx.currentTime; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + d); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.1); o.connect(f).connect(g); g.connect(dry); g.connect(verb); o.start(t); o.stop(t + d + 0.15); };
+export function powerDown() { sweep(170, 28, 1.3, 0.13); } export function powerUp() { sweep(34, 170, 1.2, 0.1); }
+/** the second try: a deep thump and a clean ring, nothing breaks */
+export function shock() { if (!ctx || muted) return; const o = ctx.createOscillator(); const t = env(o, 0.9, 0.004, 1.2, [dry]); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.7); burst(0.6, 0.9, 'lowpass', 3000, 90, 0.4); [261.6, 392, 523.3, 784].forEach((f, i) => { const q = ctx.createOscillator(); q.frequency.value = f; env(q, 0.13, 0.01, 2.6, [dry, verb], 0.03 * i); }); }
+export function calm(v) { ramp(hum, v ? 0.34 : 0, 0.8); }
