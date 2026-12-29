@@ -1,4 +1,4 @@
-// Light building blocks for the walkable worlds: flat-shaded colours, merged meshes, the walking figure, signs, portals.
+// Light building blocks for the walkable worlds: flat-shaded colours, merged meshes, signs, portals.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -32,16 +32,28 @@ export const ring = (R, r, a = 10, b = 32) => new THREE.TorusGeometry(R, r, a, b
 export const tube = (pts, r = 0.03, seg = 32, rad = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, rad);
 
 const _m = new THREE.Matrix4(); const _q = new THREE.Quaternion(); const _e = new THREE.Euler(); const _p = v3(); const _s = v3(); const _c = new THREE.Color();
+// pen lines along the hard edges of what a Batch makes, in a darker shade of the surface. They fade with distance, and floors and snow get none
+const pen = share(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute vec3 color; varying vec3 c; varying float d; void main(){ c = color; vec4 p = modelViewMatrix * vec4(position, 1.); d = -p.z; gl_Position = projectionMatrix * p; gl_Position.z -= .0006 * gl_Position.w; }', fragmentShader: 'varying vec3 c; varying float d; void main(){ float a = .85 * smoothstep(34., 8., d); if (a < .02) discard; gl_FragColor = vec4(c, a);\n#include <colorspace_fragment>\n}' }));
+export function inkEdges(mesh, angle = 34) {
+  const g = mesh.geometry; const P = g.attributes.position.array; const C = g.attributes.color.array; const n = P.length / 9; const lim = Math.cos(angle * Math.PI / 180); const ids = new Map(); const id = new Int32Array(n * 3); const N = new Float32Array(n * 3);
+  for (let i = 0; i < n * 3; i++) { const k = (Math.round(P[i * 3] * 2e3) + 5e5) * 1048576 + Math.round(P[i * 3 + 1] * 2e3) + 2e5 + (Math.round(P[i * 3 + 2] * 2e3) + 5e5) / 1048576; let q = ids.get(k); if (q === undefined) { q = ids.size; ids.set(k, q); } id[i] = q; }
+  const seen = new Map(); const out = []; const col = []; const M = ids.size; const line = (a, b) => { const r = C[a * 3]; const gr = C[a * 3 + 1]; const bl = C[a * 3 + 2]; if (Math.min(r, gr, bl) > 0.62) return; if (P[a * 3 + 1] < 0.16 && P[b * 3 + 1] < 0.16) return; for (const v of [a, b]) { out.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); col.push(r * 0.13 + 0.004, gr * 0.11 + 0.003, bl * 0.14 + 0.008); } };
+  for (let f = 0; f < n; f++) {
+    const o = f * 9; const ax = P[o + 3] - P[o]; const ay = P[o + 4] - P[o + 1]; const az = P[o + 5] - P[o + 2]; const bx = P[o + 6] - P[o]; const by = P[o + 7] - P[o + 1]; const bz = P[o + 8] - P[o + 2]; const x = ay * bz - az * by; const y = az * bx - ax * bz; const z = ax * by - ay * bx; const l = Math.hypot(x, y, z); if (l < 1e-9) continue; N[f * 3] = x / l; N[f * 3 + 1] = y / l; N[f * 3 + 2] = z / l;
+    for (let e = 0; e < 3; e++) { const a = f * 3 + e; const b = f * 3 + (e + 1) % 3; if (id[a] === id[b]) continue; const k = id[a] < id[b] ? id[a] * M + id[b] : id[b] * M + id[a]; const h = seen.get(k); if (h === undefined) seen.set(k, a); else { seen.delete(k); const q = Math.floor(h / 3); if (N[f * 3] * N[q * 3] + N[f * 3 + 1] * N[q * 3 + 1] + N[f * 3 + 2] * N[q * 3 + 2] < lim) line(h, h % 3 === 2 ? h - 2 : h + 1); } }
+  }
+  if (!out.length) return mesh; const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); lg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); const m = new THREE.LineSegments(lg, pen); m.raycast = () => {}; mesh.add(m); return mesh;
+}
 /** collects shapes and turns them into one mesh, so a whole building costs one draw call */
 export class Batch {
   constructor() { this.list = []; }
-  /** o: p position, r rotation, s scale (number or [x, y, z]), c colour */
+  /** o: p position, r rotation, s scale (number or [x, y, z]), c colour, or a function (x, y, z) → THREE.Color */
   add(geo, o = {}) {
     let g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-    const n = g.attributes.position.count; const col = new Float32Array(n * 3); _c.set(o.c === undefined ? 0xffffff : o.c); for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.morphAttributes = {}; g.clearGroups();
+    const n = g.attributes.position.count; const col = new Float32Array(n * 3); const paint = typeof o.c === 'function' ? o.c : null; const P = g.attributes.position; if (!paint) _c.set(o.c === undefined ? 0xffffff : o.c); for (let i = 0; i < n; i++) { if (paint) _c.copy(paint(P.getX(i), P.getY(i), P.getZ(i))); col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.morphAttributes = {}; g.clearGroups();
     _p.set(...(o.p || [0, 0, 0])); _q.setFromEuler(_e.set(...(o.r || [0, 0, 0]))); if (typeof o.s === 'number') _s.setScalar(o.s); else _s.set(...(o.s || [1, 1, 1])); g.applyMatrix4(_m.compose(_p, _q, _s)); this.list.push(g); return this;
   }
-  build(o = {}) { const m = new THREE.Mesh(mergeGeometries(this.list, false), o.material || toonV); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; this.list = []; return m; }
+  build(o = {}) { const m = new THREE.Mesh(mergeGeometries(this.list, false), o.material || toonV); m.castShadow = o.cast !== false; m.receiveShadow = o.receive !== false; this.list = []; if (o.ink !== false) inkEdges(m); return m; }
 }
 /** a dark outline round a mesh, as in a drawing. Doubles the triangles, so only for things you play with */
 export function outline(mesh, w = 0.02, color = 0x16181d) {
@@ -66,27 +78,9 @@ export function sign(name, color) {
   return { group, update(dt, t, active, seen) { k += ((active ? 0 : 1) - k) * ease(dt, 6); r.scale.setScalar(1 + 0.07 * Math.sin(t * 2.4)); m.opacity = k * (seen ? 0.35 : 0.95); l.material.opacity = k; l.position.y = 2.75 + 0.06 * Math.sin(t * 1.7); group.visible = k > 0.02; } };
 }
 
-// ---------- the walking figure ----------
-/** a small cel-shaded Himal. look: { top, trousers, shoes, coat (true: a winter coat), pack (true: a backpack) } */
-export function himal(look = {}) {
-  const c = { skin: 0xd6a078, hair: 0x2a1f19, top: 0x2f5fa8, trousers: 0x2b2f3a, shoes: 0xf2f2ee, ...look }; const group = new THREE.Group(); const body = new THREE.Group(); group.add(body);
-  const b = new Batch(); b.add(rbox(0.5, 0.58, 0.3, 0.12, 3), { p: [0, 1.02, 0], c: c.top }).add(rbox(0.44, 0.16, 0.27, 0.06), { p: [0, 0.74, 0], c: c.trousers }).add(cyl(0.09, 0.1, 0.12, 12), { p: [0, 1.34, 0], c: c.skin });
-  if (c.coat) b.add(rbox(0.58, 0.52, 0.38, 0.14, 3), { p: [0, 0.98, 0], c: c.top }).add(ring(0.16, 0.07, 8, 18), { p: [0, 1.33, 0], r: [Math.PI / 2, 0, 0], c: 0xe8dcc6 }); if (c.pack) b.add(rbox(0.38, 0.46, 0.18, 0.07), { p: [0, 1.05, -0.24], c: c.pack === true ? 0xc8502c : c.pack });
-  body.add(b.build()); const head = new THREE.Group(); head.position.y = 1.36; body.add(head); const h = new Batch();
-  h.add(ball(0.25, 20, 14), { p: [0, 0.25, 0], s: [0.94, 1.08, 0.96], c: c.skin }).add(ball(0.262, 18, 12), { p: [0, 0.36, -0.045], s: [0.99, 0.82, 0.97], c: c.hair }).add(ball(0.2, 16, 10), { p: [-0.02, 0.47, 0.055], s: [1.08, 0.62, 0.95], r: [-0.18, 0, 0.1], c: c.hair }).add(ball(0.12, 12, 8), { p: [-0.09, 0.485, 0.15], s: [1.15, 0.62, 0.8], r: [0, 0, 0.2], c: c.hair }).add(ball(0.1, 12, 8), { p: [0.09, 0.47, 0.16], s: [1.15, 0.6, 0.8], r: [0, 0, -0.1], c: c.hair })
-    .add(ball(0.2, 16, 10), { p: [0, 0.105, 0.045], s: [0.98, 0.52, 0.98], c: c.skin }).add(rbox(0.13, 0.028, 0.03, 0.012), { p: [0, 0.128, 0.238], c: 0xb8695a }).add(ball(0.035, 10, 8), { p: [0, 0.225, 0.245], c: 0xc68e68 });
-  for (const s of [-1, 1]) h.add(ball(0.05, 10, 8), { p: [s * 0.24, 0.23, 0], s: [0.6, 1, 0.8], c: c.skin }).add(ball(0.032, 10, 8), { p: [s * 0.088, 0.285, 0.214], s: [0.8, 1.25, 0.5], c: 0x14100e }).add(rbox(0.095, 0.026, 0.03, 0.01), { p: [s * 0.09, 0.355, 0.218], r: [0, 0, s * -0.08], c: c.hair });
-  head.add(h.build()); const limbs = [];
-  for (const s of [-1, 1]) { const leg = new THREE.Group(); leg.position.set(s * 0.115, 0.7, 0); leg.add(new Batch().add(cyl(0.095, 0.085, 0.6, 12), { p: [0, -0.3, 0], c: c.trousers }).add(rbox(0.17, 0.11, 0.3, 0.05), { p: [0, -0.64, 0.05], c: c.shoes }).build()); const arm = new THREE.Group(); arm.position.set(s * 0.3, 1.24, 0); arm.add(new Batch().add(ball(0.082, 12, 8), { c: c.top }).add(cyl(0.078, 0.062, 0.48, 12), { p: [s * 0.025, -0.23, 0], r: [0, 0, s * 0.09], c: c.top }).add(ball(0.072, 10, 8), { p: [s * 0.05, -0.5, 0], c: c.skin }).build()); body.add(leg, arm); limbs.push({ s, leg, arm }); }
-  const me = { group, body, head, limbs, pos: group.position, face: Math.PI, turn: Math.PI, ph: 0, k: 0, idle: 0, arms: null,
-    /** arms: set me.arms = [leftX, rightX] in radians to pose them, null to let them swing */
-    update(dt, speed) { me.k += ((speed > 0 ? 1 : 0) - me.k) * ease(dt, 10); me.ph += dt * (speed > 0 ? 4 + speed * 1.45 : 0); me.idle += dt; let d = me.face - me.turn; d = Math.atan2(Math.sin(d), Math.cos(d)); me.turn += d * ease(dt, 11); group.rotation.y = me.turn; const w = Math.sin(me.ph); for (const l of limbs) { l.leg.rotation.x = w * l.s * 0.75 * me.k; const p = me.arms ? me.arms[l.s < 0 ? 0 : 1] : -w * l.s * 0.65 * me.k; l.arm.rotation.x += (p - l.arm.rotation.x) * (me.arms ? ease(dt, 14) : 1); } body.position.y = Math.abs(Math.cos(me.ph)) * 0.05 * me.k + Math.sin(me.idle * 2) * 0.006; head.rotation.x = Math.sin(me.idle * 1.3) * 0.02; } };
-  return me;
-}
-
 // ---------- portals ----------
 const PFS = `uniform vec3 a, b; uniform float t, n; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
-void main(){ vec2 q = (vUv - .5) * 2.; float r = length(q); if (r > 1.) discard; float z = .5 / (r + .12) + t * .9; float an = atan(q.y, q.x) + sin(z) * .5; float w = vn(vec2(cos(an), sin(an)) * 1.8 + z * vec2(2., .7)); vec3 c = mix(b, a, w * .8 + .12); c += a * smoothstep(.72, 1., r) * (.8 + n); c = mix(c, vec3(1.), smoothstep(.4, 0., r) * (.35 + .4 * n)); gl_FragColor = vec4(c, 1.); #X }`.replace('#X', '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n');
+void main(){ vec2 q = (vUv - .5) * 2.; float r = length(q); if (r > 1.) discard; float z = .5 / (r + .12) + t * .9; float an = atan(q.y, q.x) + sin(z) * .5; float w = vn(vec2(cos(an), sin(an)) * 1.8 + z * vec2(2., .7)); float st = floor(w * 4.5 + .4) / 4.; vec3 c = mix(b, a, clamp(st, 0., 1.)); float arm = fract(an * .95493 + z * .55); c = mix(c, vec3(1.), step(.9 - .12 * n, arm) * step(.28, r) * step(r, .9) * .75); c = mix(c, a * 1.25 + .1, step(.86, r)); c = mix(c, vec3(1.), step(.95, r) * .9); c = mix(c, a * .35 + .65, step(r, .3 + .04 * sin(t * 5.))); c = mix(c, vec3(1.), step(r, .2 + .05 * n)); gl_FragColor = vec4(c, 1.); #X }`.replace('#X', '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n');
 /** a standing ring of shards with a moving picture inside. near: 0..1, how close the visitor is */
 export function portal(kind, tint, text) {
   const group = new THREE.Group(); const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, uniforms: { a: { value: new THREE.Color(tint[0]) }, b: { value: new THREE.Color(tint[1]) }, t: { value: 0 }, n: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: PFS });

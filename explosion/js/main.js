@@ -8,7 +8,7 @@ import { Post } from './post.js';
 import { laptop, LaptopScene, letterbox, PostScene, keypadPhone, PhoneScene } from './memories.js';
 import { yard, YardScene, airportDoor, DoorScene } from './memories2.js';
 import { tableTennisBall, shuttlecock, volleyball, landline } from './playthings.js';
-import { loadFigure } from './figures.js';
+import { himal } from './hero.js';
 import * as snd from './audio.js';
 import { hostNepal, go, makeMap, warmUp } from './shell.js';
 
@@ -38,7 +38,7 @@ const C = v3(-1.5, 3.75, 0.35); // centre of the blast
 await Promise.all(['800 40px Archivo', '700 40px Archivo', '600 40px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => 0)));
 await new Promise((r) => setTimeout(r, 30));
 
-const figure = await loadFigure().catch(() => null); // the page works without him
+const figure = himal({ top: 0x2f5fa8, trousers: 0x2b2f3a, pack: true, lit: true, skin: 0xd29a70 });
 performance.mark('t_fonts');
 // ---------- light ----------
 { // studio-style reflections: a hot window, a dim ceiling, thin strips that slide over metal edges

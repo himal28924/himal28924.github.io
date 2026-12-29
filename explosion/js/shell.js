@@ -2,7 +2,9 @@
 // and the flight through a portal. Only the world you are in is loaded. See js/worlds/README.md.
 import * as THREE from 'three';
 import * as kit from './wkit.js';
+import { himal } from './hero.js';
 import * as snd from './audio.js';
+import { Anime } from './anime.js';
 import { Flight } from './flight.js';
 
 const BASE = new URL('../', import.meta.url); // …/explosion/
@@ -20,7 +22,7 @@ const ease = (dt, k) => 1 - Math.exp(-dt * k);
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 let nepal = null; // set by the Nepal page: { pause(), resume(), veil } so it can sleep while another world runs
-let ui; let renderer; let camera; let flight; let canvas;
+let ui; let renderer; let camera; let anime; let still = 0; let flight; let canvas;
 let id = null; // which world is on
 let W = null; // the running world, see README
 let scene = null; let player = null; let stations = []; let portals = [];
@@ -110,7 +112,7 @@ function walkNext() {
   if (!on()) return; const stops = [...stations, ...portals.filter((p) => p.next)]; const i = active ? stops.indexOf(active) : stops.findIndex((s) => !s.seen); const s = stops[active ? (i + 1) % stops.length : Math.max(0, i)];
   walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; if (active) leave();
 }
-function enter(s) { active = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; }
+function enter(s) { active = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; player.stopWave(); player.feel('happy', 1.1); if (!reduce) { player.squash(3.2); anime.mark('!'); anime.puff([player.pos.x, 0.08, player.pos.z], 5, 0.8); } }
 function leave() { if (!active) return; const s = active; active = null; s.left = true; if (grab) { grab = null; } if (s.leave) s.leave(); say(null, ''); drawDots(); }
 function drawDots() {
   ui.dots.replaceChildren(...stations.map((s) => { const b = el('button', s === active ? 'on' : s.seen ? 'seen' : ''); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.addEventListener('click', () => { b.blur(); if (s === active) return; if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; }); return b; }));
@@ -127,9 +129,12 @@ function collide(p) {
 function walk(dt) {
   move.set(0, 0, 0); const locked = active && active.capture; if (!locked) for (const k of keys) if (MOVE[k]) { move.x += MOVE[k][0]; move.z += MOVE[k][1]; }
   let speed = 5.2; if (move.lengthSq() > 0) { move.normalize(); if (W.camera && W.camera.yaw) move.applyAxisAngle(kit.UP, W.camera.yaw); } else if (walkTo.on && !locked) { move.copy(walkTo.p).sub(player.pos).setY(0); const d = move.length(); speed = walkTo.then ? clamp(d * 1.6, 5.2, 11) : 5.6; if (d < 0.12 || (walkTo.stuck || 0) > 0.5) { walkTo.on = false; walkTo.stuck = 0; move.set(0, 0, 0); } else { speed = Math.min(speed, d / Math.max(dt, 1e-3)); move.divideScalar(d); } }
+  if (player.airborne && now < 1.1) move.set(0, 0, 0); // still landing
   const moving = move.lengthSq() > 0; const old = a.copy(player.pos); if (moving) { player.face = Math.atan2(move.x, move.z); player.pos.addScaledVector(move, speed * dt); }
   if (!(walkTo.on && !walkTo.clip)) { const ox = old.x; const oz = old.z; collide(player.pos); if (walkTo.on) walkTo.stuck = Math.hypot(player.pos.x - ox, player.pos.z - oz) < speed * dt * 0.25 ? (walkTo.stuck || 0) + dt : 0; }
   player.update(dt, moving ? speed : 0);
+  // left alone for a while: he turns to you and waves
+  if (moving || active || walkTo.on) { if (still > 3.2) player.stopWave(); still = 0; } else { const b = still; still += dt; if (b < 3.2 && still >= 3.2) player.face = Math.atan2(cam.p.x - player.pos.x, cam.p.z - player.pos.z); if (Math.floor((b - 3.7) / 9) !== Math.floor((still - 3.7) / 9) && still > 3.7) { player.wave(); if (!reduce) anime.mark('*'); } }
   // arriving at, and leaving, a stop
   const dist = (s) => Math.hypot(player.pos.x - s.pos[0], player.pos.z - s.pos[1]);
   if (!active && ui.shown === 'intro' && W.spawn && Math.hypot(player.pos.x - W.spawn.pos[0], player.pos.z - W.spawn.pos[1]) > 6) say(null, 'walk');
@@ -141,23 +146,24 @@ function look(dt) {
   if (active && active.view) { goal.p.set(...active.view.p); goal.l.set(...active.view.l); goal.fov = active.view.fov || 42; goal.sx = wide ? active.view.shift ?? 0.3 : 0; if (!wide || innerWidth / innerHeight < 1.2) a.copy(goal.p).sub(goal.l).multiplyScalar(clamp(1.45 / (innerWidth / innerHeight), 1, 2)), goal.p.copy(goal.l).add(a); } else {
     goal.p.set(...off); if (c.yaw) goal.p.applyAxisAngle(kit.UP, c.yaw); goal.p.add(player.pos); goal.l.copy(player.pos).add(a.set(...(c.look || [0, 1.2, -1.5]))); goal.fov = c.fov || 45; goal.sx = 0; if (c.limit) { goal.p.x = clamp(goal.p.x, c.limit[0], c.limit[2]); goal.p.z = clamp(goal.p.z, c.limit[1], c.limit[3]); } }
   const k = cam.init ? ease(dt, reduce ? 30 : 3.4) : 1; cam.init = true; cam.p.lerp(goal.p, k); cam.l.lerp(goal.l, k); cam.fov += (goal.fov - cam.fov) * k; cam.sx += (goal.sx - cam.sx) * k;
-  camera.position.copy(cam.p); if (!reduce && !flight.on) { a.set(input.ndc.x * 0.16, input.ndc.y * 0.1, 0); camera.lookAt(cam.l); camera.position.add(a.applyQuaternion(camera.quaternion)); } camera.lookAt(cam.l);
-  camera.fov = cam.fov + flight.kick; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); camera.projectionMatrix.elements[8] += -cam.sx; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld();
+  camera.position.copy(cam.p); if (!reduce && !flight.on) { a.set(input.ndc.x * 0.16, input.ndc.y * 0.1, 0); camera.lookAt(cam.l); camera.position.add(a.applyQuaternion(camera.quaternion)); } camera.lookAt(cam.l); if (anime.shake > 0.01) { const q = anime.shake * 0.11; camera.position.y += Math.sin(now * 71) * q; camera.position.x += Math.sin(now * 53 + 1) * q; }
+  camera.fov = cam.fov + flight.kick + (reduce ? 0 : player.dash * 5); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); camera.projectionMatrix.elements[8] += -cam.sx; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld();
 }
 
 // ---------- loop ----------
 let level = 0; let slow = 0; const LEVELS = [1, 0.85, 0.7, 0.58]; const stats = { ms: 0, frames: 0 }; let prev = 0; let sunN = 0;
 function resize() { const w = innerWidth; const h = innerHeight; let r = Math.min(devicePixelRatio || 1, 2); r = Math.min(r, Math.sqrt(1.5e6 / (w * h))) * LEVELS[level]; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
 function update(dt) {
+  if (anime.stop > 0) { anime.stop -= dt; flight.update(dt); return; } // an impact holds the picture for a moment
   now += dt; if (W) { if (!busy) walk(dt); else player.update(dt, 0); if (!W) return;
     if (!busy && active && active.hover) canvas.classList.toggle('can-grab', input.over && !!active.hover(input)); else if (!active) canvas.classList.remove('can-grab');
     for (const s of stations) if (s.update) s.update(dt, now, s === active, input); if (W.update) W.update(dt, now, input); for (const p of portals) p.obj.update(dt, now); for (const s of stations) if (s.sign) s.sign.update(dt, now, s === active, s.seen);
-    markT = Math.max(0, markT - dt * 1.6); mark.visible = markT > 0; mark.material.opacity = markT; mark.scale.setScalar(1.4 - markT * 0.4); look(dt); if (W.sun) { const s = W.sun; const f = active && active.focus ? a.set(...active.focus) : player.pos; s.target.position.lerp(f, 0.2); s.position.copy(s.target.position).add(s.userData.off); s.target.updateMatrixWorld(); } }
+    markT = Math.max(0, markT - dt * 1.6); mark.visible = markT > 0; mark.material.opacity = markT; mark.scale.setScalar(1.4 - markT * 0.4); anime.update(dt); look(dt); if (W.sun) { const s = W.sun; const f = active && active.focus ? a.set(...active.focus) : player.pos; s.target.position.lerp(f, 0.2); s.position.copy(s.target.position).add(s.userData.off); s.target.updateMatrixWorld(); } }
   input.pressed.clear(); input.vx = input.vy = 0; flight.update(dt);
 }
 function draw() {
   renderer.setRenderTarget(null); renderer.setClearColor(0, 0); renderer.clear();
-  if (W && !flight.covers) { if (W.sun) { W.sun.shadow.autoUpdate = false; W.sun.shadow.needsUpdate = sunN++ % 2 === 0; } renderer.render(scene, camera); if (W.after) W.after(renderer, camera); }
+  if (W && !flight.covers) { if (W.sun) { W.sun.shadow.autoUpdate = false; W.sun.shadow.needsUpdate = sunN++ % 2 === 0; } renderer.render(scene, camera); if (W.after) W.after(renderer, camera); if (!flight.on) { renderer.clearDepth(); anime.render(renderer); } }
   if (flight.on) { renderer.clearDepth(); flight.render(renderer); }
 }
 function frame(t) {
@@ -170,7 +176,7 @@ function frame(t) {
 export function preload(w) { if (w === 'nepal' || !WORLDS[w]) return null; if (!loading.has(w)) { const p = import(`./worlds/${w}.js`); p.catch(() => loading.delete(w)); loading.set(w, p); } return loading.get(w); }
 
 async function build(w, from) {
-  const mod = await preload(w); const sc = new THREE.Scene(); const me = kit.himal(mod.look); const ctx = { THREE, kit, snd, scene: sc, renderer, camera, player: me, input, reduce, status, say: (s, k) => say(s, k), go, quality: level, from };
+  const mod = await preload(w); const sc = new THREE.Scene(); const me = himal(mod.look); const ctx = { THREE, kit, snd, scene: sc, renderer, camera, anime, player: me, input, reduce, status, say: (s, k) => say(s, k), go, quality: level, from };
   const world = await mod.create(ctx); sc.add(me.group, mark); const st = world.stations || []; const po = world.portals || [];
   for (const s of st) { s.sign = kit.sign(s.name, WORLDS[w].tint[0]); s.sign.group.position.set(s.pos[0], 0, s.pos[1]); sc.add(s.sign.group); }
   for (const p of po) { p.obj = kit.portal(p.kind || p.to, WORLDS[p.to].tint, p.label); p.obj.group.position.set(p.pos[0], p.y || 0, p.pos[1]); p.obj.group.rotation.y = p.ry || 0; sc.add(p.obj.group); }
@@ -194,20 +200,22 @@ export async function go(w, opts = {}) {
   id = w;
   if (w === 'nepal') { document.documentElement.classList.remove('world-on'); nepal.resume(); } else { document.documentElement.classList.add('world-on'); await stage(made); }
   ui.map.mark(w); document.querySelectorAll('.map').forEach((m) => m.mark && m.mark(w));
-  document.documentElement.classList.remove('flying'); await flight.open(); busy = false;
+  document.documentElement.classList.remove('flying'); if (w !== 'nepal') land(); await flight.open(); busy = false;
   if (w === 'nepal') { ui.root.classList.remove('on'); started = false; } else if (!active) say(W.intro, 'intro');
 }
 async function stage({ world, sc, me, st, po }) {
-  W = world; scene = sc; player = me; stations = st; portals = po; walkTo.on = false; walkTo.then = null; cam.init = false; now = 0; if (W.sun) { W.sun.userData.off = W.sun.position.clone().sub(W.sun.target.position); scene.add(W.sun.target); }
+  W = world; scene = sc; player = me; stations = st; portals = po; walkTo.on = false; walkTo.then = null; cam.init = false; now = 0; still = 0; anime.attach(sc, me); if (W.sun) { W.sun.userData.off = W.sun.position.clone().sub(W.sun.target.position); scene.add(W.sun.target); }
   drawDots(); ui.hint.textContent = ''; look(0.016); renderer.toneMappingExposure = W.exposure || 1; try { await renderer.compileAsync(scene, camera); } catch (e) { /* the first frame compiles instead */ }
 }
+/** he drops out of the portal and lands facing the visitor */
+function land() { player.face = player.turn = Math.atan2(cam.p.x - player.pos.x, cam.p.z - player.pos.z); if (!reduce) setTimeout(() => { if (W && player) player.drop(); }, 180); }
 function cover(from, to, o) { const q = v3(); let at = o.at || [0.5, 0.5]; if (o.portal) { o.portal.obj.group.getWorldPosition(q); q.y += 1.5; q.project(camera); at = [q.x / 2 + 0.5, q.y / 2 + 0.5]; } snd.portal ? snd.portal(to) : snd.fly(); return flight.start({ from: WORLDS[from || 'nepal'].tint, to: WORLDS[to].tint, kind: to, at }); }
 
 let booted = false;
 function boot() {
   if (booted) return; booted = true; buildUi(); renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.autoClear = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160); flight = new Flight(reduce); mark.geometry.userData.shared = mark.material.userData.shared = true; addEventListener('resize', resize); resize(); listen(); requestAnimationFrame(frame);
-  if (params.has('debug')) window.__w = { get id() { return id; }, get W() { return W; }, get active() { return active && active.id; }, get busy() { return busy; }, get player() { return player; }, stations: () => stations, portals: () => portals, camera, renderer, input, stats, flight, cam, get scene() { return scene; }, go, walkNext, get level() { return level; }, set paused(v) { paused = v; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); }, visit(sid) { const s = stations.find((q) => q.id === sid); if (active && active !== s) leave(); player.pos.set(s.pos[0], 0, s.pos[1]); if (active !== s) enter(s); }, act(i = 0) { active.say.actions[i].run(); } };
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160); flight = new Flight(reduce); anime = new Anime(reduce); mark.geometry.userData.shared = mark.material.userData.shared = true; addEventListener('resize', resize); resize(); listen(); requestAnimationFrame(frame);
+  if (params.has('debug')) window.__w = { get id() { return id; }, get W() { return W; }, get active() { return active && active.id; }, get busy() { return busy; }, get player() { return player; }, stations: () => stations, portals: () => portals, camera, renderer, input, stats, flight, anime, cam, get scene() { return scene; }, go, walkNext, get level() { return level; }, set paused(v) { paused = v; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); }, visit(sid) { const s = stations.find((q) => q.id === sid); if (active && active !== s) leave(); player.pos.set(s.pos[0], 0, s.pos[1]); if (active !== s) enter(s); }, act(i = 0) { active.say.actions[i].run(); } };
 }
 /** gets the canvas and the next world ready early, so the flight starts at once */
 export function warmUp(w) { if (!loading.has(w)) { preload(w); boot(); } }
@@ -216,5 +224,5 @@ export function hostNepal(api) { nepal = api; id = 'nepal'; }
 /** called by a world's own page */
 export async function start(w) {
   boot(); busy = true; ui.root.classList.add('on'); document.documentElement.classList.add('world-on'); started = true; id = w; flight.fill(WORLDS[w].tint, w);
-  try { const made = await build(w, null); await stage(made); ui.map.mark(w); document.body.classList.remove('loading'); await flight.open(); busy = false; say(W.intro, 'intro'); } catch (e) { console.error(e); if (window.loadFailed) window.loadFailed(); else throw e; }
+  try { const made = await build(w, null); await stage(made); ui.map.mark(w); document.body.classList.remove('loading'); land(); await flight.open(); busy = false; say(W.intro, 'intro'); } catch (e) { console.error(e); if (window.loadFailed) window.loadFailed(); else throw e; }
 }

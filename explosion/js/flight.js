@@ -17,7 +17,8 @@ void main(){
   float inn = hole(c, uIn, 3.); float outt = uOut > 0. ? hole(q, uOut, 7.) : 99.;
   if (inn > 1. || outt < 1.) { gl_FragColor = vec4(0.); // a bright rim on the edge of the hole
     float e = inn > 1. ? inn - 1. : 1. - outt; float g = smoothstep(.09, 0., e) * (inn > 1. ? step(.001, uIn) : 1.); vec3 rc = mix(a0, b0, uMix); gl_FragColor = vec4(rc * 1.4 * g, g * .9); return; }
-  float r = length(q) + 1e-3; float z = .55 / r + uT * 3.4; float tu = .25 * sin(z * .35); float tw = atan(q.y, q.x) + tu; vec2 d = vec2(cos(tw), sin(tw)); // d instead of the angle: no seam
+  float r = length(q) + 1e-3; // drawn in flat bands, with streaks redrawn 7 times a second
+  float z = .55 / r + uT * 3.4; float tu = .25 * sin(z * .35); float tw = atan(q.y, q.x) + tu; vec2 d = vec2(cos(tw), sin(tw)); // d instead of the angle: no seam
   vec3 ca = mix(a1, a0, .35); vec3 cb = mix(b1, b0, .35);
   float m = smoothstep(.35, .65, uMix + (n(d * 1.6 + z * vec2(.7, .4)) - .5) * .5); vec3 bg = mix(ca, cb, m); vec3 hi = mix(a0, b0, m);
   // shards rushing past
@@ -28,7 +29,8 @@ void main(){
   else if (k < 1.5) { float sn = smoothstep(.93, 1., h(vec2(mod(floor((tw + 6.2831853) * 22.282), 140.), floor(z * 7.)))); col += vec3(sn) * .9; }                   // snow
   else if (k < 2.5) { float st = step(.5, fract(z * .9 + tw * .6366198)); col = mix(col, mix(vec3(.07), vec3(1., .7, .1), st), smoothstep(.3, .75, r) * .55 * m); } // hazard stripes
   else { float ring = pow(.5 + .5 * sin(z * 5. - uT * 9.), 14.); col += hi * ring * 1.1 * m; }                                     // magnetic pulses
-  col = mix(col, hi, smoothstep(.3, 0., r) * .8); col = mix(col, vec3(1.), smoothstep(.13, 0., r) * .8); // the light at the far end
+  float lum = max(col.r, max(col.g, col.b)) + 1e-3; col *= mix(1., (floor(lum * 5. + .5) / 5. + .04) / lum, .85); float an2 = (atan(q.y, q.x) / 6.2831853 + .5) * 150.; vec2 li = vec2(mod(floor(an2), 150.), floor(uT * 7.)); float lh = h(li); float ln = step(abs(fract(an2) - .5), smoothstep(.1 + .25 * h(li + 5.), .9, r) * .6) * step(.76, lh); col = mix(col, lh > .95 ? ca * .3 : vec3(1.), ln * .62);
+  col = mix(col, hi * 1.1 + .1, step(r, .16 + .015 * sin(uT * 30.))); col = mix(col, vec3(1.), step(r, .11 + .012 * sin(uT * 37.))); // the light at the far end
   float rim = smoothstep(.08, 0., 1. - inn) + (uOut > 0. ? smoothstep(.12, 0., outt - 1.) : 0.); col = mix(col, min(hi * 1.25 + .12, vec3(1.)), clamp(rim, 0., 1.));
   gl_FragColor = vec4(col, 1.);
 }`;

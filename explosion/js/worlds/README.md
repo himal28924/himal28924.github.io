@@ -3,11 +3,11 @@
 One file per world: `js/worlds/<id>.js`. `shell.js` owns the canvas, loop, walking, camera, captions, menu and portals. A world only builds its place and its stops.
 
 ```js
-export const look = { top: 0x2f5fa8, coat: false, pack: true }; // how Himal is dressed, see wkit himal()
+export const look = { top: 0x2f5fa8, coat: false, pack: true }; // how Himal is dressed, see js/hero.js
 export async function create(ctx) { … return world }
 ```
 
-`ctx`: `THREE, kit` (wkit.js), `snd` (audio.js), `scene, renderer, camera, player, input, reduce` (person asked for less motion), `status(text)` (live line in the caption), `say(caption, key)`, `go(worldId)`, `from`.
+`ctx`: `THREE, kit` (wkit.js), `snd` (audio.js), `scene, renderer, camera, player, input, reduce` (person asked for less motion), `anime` (js/anime.js: `impact(0..1, camera, point)`, `mark('!' or '*')`, `puff(p, n)`), `status(text)` (live line in the caption), `say(caption, key)`, `go(worldId)`, `from`.
 
 `world`:
 - `sun`: from `kit.lights(scene, …)`. Needed for shadows. `exposure`: number.
