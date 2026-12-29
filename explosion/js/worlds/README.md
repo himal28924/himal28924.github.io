@@ -28,3 +28,5 @@ Caption: `{ place, title, text, how, actions: [{ label, run, ghost, href }], lin
 Speed budget: 45+ fps on Intel UHD graphics. At most 120 draw calls and 250k triangles in view, one shadow light, no more than one point light, no transmission, no post-processing. Merge with `kit.Batch`, use `InstancedMesh` for repeats. Building the world in `create` should take under 700 ms.
 
 Testing: `python -m http.server 8765` in the repo root, open `/explosion/<id>/?debug`, then `__w.visit('stationId')`, `__w.act(0)`, `__w.step(60)`. `node tools/shot.mjs <url> <out-dir> <steps.mjs>` does it in a hidden browser and saves pictures.
+
+The caption is filled 160 ms after `enter()`, so set `say.status` there instead of calling `status()`.

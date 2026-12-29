@@ -94,7 +94,7 @@ function listen() {
   addEventListener('keydown', (e) => {
     if (!on() || e.metaKey || e.ctrlKey || e.altKey) return; const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if (typing) return;
     if (MOVE[e.code] || e.code === 'Space') { if (e.code === 'Space' && document.activeElement && document.activeElement !== document.body) return; e.preventDefault(); snd.start(); }
-    if (!e.repeat) input.pressed.add(e.code); keys.add(e.code); if (MOVE[e.code] && !(active && active.capture)) walkTo.on = false;
+    if (!e.repeat) input.pressed.add(e.code); keys.add(e.code); if (MOVE[e.code] && !(active && active.capture)) { walkTo.on = false; walkTo.then = null; }
     if (e.code === 'KeyN' && !e.repeat) walkNext(); if (e.code === 'KeyE' && !e.repeat && active && active.say && active.say.actions && active.say.actions[0].run) active.say.actions[0].run();
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); input.held = false; if (grab) { const g = grab; grab = null; if (g.up) g.up(input); } });
@@ -132,6 +132,7 @@ function walk(dt) {
   player.update(dt, moving ? speed : 0);
   // arriving at, and leaving, a stop
   const dist = (s) => Math.hypot(player.pos.x - s.pos[0], player.pos.z - s.pos[1]);
+  if (!active && ui.shown === 'intro' && W.spawn && Math.hypot(player.pos.x - W.spawn.pos[0], player.pos.z - W.spawn.pos[1]) > 6) say(null, 'walk');
   if (active) { if (dist(active) > (active.r || 1.6) + 0.35) leave(); } else for (const s of stations) { const d = dist(s); if (d > (s.r || 1.6) + 0.3) s.left = false; if (walkTo.on && walkTo.then && walkTo.then !== s) continue; if (d < (walkTo.then === s ? 0.3 : s.r || 1.6) && !s.left) { walkTo.then = null; enter(s); break; } if (s.left && walkTo.then === s && d < 0.3) { s.left = false; } }
   for (const p of portals) { const d = dist(p); p.obj.near = clamp((4.5 - d) / 3); if (d < 5) preload(p.to); if (d < 1.0 && !p.shut && !(walkTo.then && walkTo.then !== p)) { go(p.to, { portal: p }); return; } }
 }
