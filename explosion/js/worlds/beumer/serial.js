@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { Batch, FONT, MONO, ball, box, clamp, cyl, ease, glow, mix, outline, panel, rbox, ring, smooth, v3 } from '../../wkit.js';
 import * as snd from '../../audio.js';
-import { C, Rope, Track, back, beltMat, bright, glowV, many, parcels, stage } from './parts.js';
+import { C, Rope, Track, back, beltMat, bright, glowV, many, stage } from './parts.js';
 
 const PORT = v3(0.72, 0.98, 0.78); const PC = v3(-1.18, 1.06, 0.12); const REST = v3(-0.5, 0.62, 1.02); const GRAB = 1.05;
-const WORDS = [['50 41 52 43 45 4C', 'PARCEL'], ['53 54 41 4D 50', 'STAMP'], ['4E 45 58 54', 'NEXT'], ['4F 4B', 'OK']];
+const WORDS = [['42 41 47', 'BAG'], ['54 41 47', 'TAG'], ['4E 45 58 54', 'NEXT'], ['4F 4B', 'OK']];
 const PITCH = 1.12; const BEAT = 1.7; const STAMP_X = 0.35; const N = 8;
 
 export function serial(ctx, x, z, ry) {
-  const { scene, reduce, fx } = ctx; const S = stage(scene, x, z, ry); const { g, lines } = S; const b = new Batch(); const lit = new Batch();
+  const { scene, reduce, fx, bags } = ctx; const S = stage(scene, x, z, ry); const { g, lines } = S; const b = new Batch(); const lit = new Batch();
   // the old device
   b.add(rbox(2.3, 1.86, 1.05, 0.09), { p: [1.2, 1.07, 0], c: C.cream }).add(box(2.2, 0.16, 0.95), { p: [1.2, 0.08, 0], c: C.dark }).add(rbox(1.0, 0.62, 0.1, 0.05), { p: [0.82, 1.56, 0.51], c: 0x5a4d3c }).add(rbox(0.66, 0.46, 0.1, 0.03), { p: [0.72, 0.98, 0.5], c: C.dark });
   for (const s of [-1, 1]) b.add(cyl(0.05, 0.05, 0.05, 12), { p: [0.72 + s * 0.27, 0.98, 0.56], r: [Math.PI / 2, 0, 0], c: C.pale }); b.add(box(0.4, 0.2, 0.06), { p: [0.72, 0.98, 0.55], c: C.pale }).add(box(0.32, 0.13, 0.07), { p: [0.72, 0.98, 0.555], c: C.black }); for (let i = 0; i < 9; i++) b.add(cyl(0.013, 0.013, 0.04, 6), { p: [0.72 - 0.12 + (i % 5) * 0.06 + (i > 4 ? 0.03 : 0), 0.98 + (i > 4 ? -0.03 : 0.03), 0.6], r: [Math.PI / 2, 0, 0], c: C.amber });
@@ -18,7 +18,7 @@ export function serial(ctx, x, z, ry) {
   b.add(rbox(1.9, 0.09, 0.95, 0.03), { p: [-1.75, 0.92, 0.05], c: C.white }); for (const a of [-2.6, -0.9]) b.add(box(0.07, 0.9, 0.8), { p: [a, 0.45, 0.05], c: C.steel }); b.add(rbox(1.74, 1.1, 0.09, 0.03), { p: [-1.75, 1.78, -0.14], c: C.black }).add(box(0.12, 0.3, 0.08), { p: [-1.75, 1.12, -0.2], c: C.pale }).add(rbox(0.6, 0.04, 0.3, 0.015), { p: [-1.75, 0.98, -0.14], c: C.pale }).add(rbox(0.86, 0.045, 0.27, 0.015), { p: [-1.9, 0.985, 0.3], c: C.steel }).add(rbox(0.25, 0.62, 0.6, 0.03), { p: [-0.98, 1.28, -0.14], c: C.steel }).add(box(0.12, 0.07, 0.06), { p: [-1.18, 1.0, 0.08], c: C.pale }); lit.add(box(0.12, 0.03, 0.02), { p: [-0.98, 1.5, 0.17], c: bright(C.blue, 1.6) });
   // the belt behind, and what holds it
   const T = new Track([[5, 2.02, -0.98], [-4.3, 2.02, -0.98]]); T.frame(b, 0.72, { gap: 1.86, rail: C.steel }); const m0 = b.build(); g.add(m0); lines.push(outline(m0, 0.012)); g.add(lit.build({ material: glowV(), cast: false, receive: false }));
-  const bm = beltMat(); const belt = new THREE.Mesh(T.ribbon(0.72), bm); g.add(belt); const boxes = parcels(N); g.add(boxes); const tick = new THREE.Shape(); tick.moveTo(-0.13, 0); tick.lineTo(-0.05, -0.1); tick.lineTo(0.14, 0.11); tick.lineTo(0.1, 0.15); tick.lineTo(-0.05, -0.02); tick.lineTo(-0.09, 0.05); tick.closePath(); const marks = many(new THREE.ShapeGeometry(tick), glow(0x12b35f, 1, { toneMapped: false }), N); g.add(marks); const pr = Array.from({ length: N }, (_, i) => ({ s: i * PITCH, done: false, w: 0.5 + ((i * 7) % 5) * 0.035, h: 0.4 + ((i * 3) % 4) * 0.05 }));
+  const bm = beltMat(); const belt = new THREE.Mesh(T.ribbon(0.72), bm); g.add(belt); const tick = new THREE.Shape(); tick.moveTo(-0.13, 0); tick.lineTo(-0.05, -0.1); tick.lineTo(0.14, 0.11); tick.lineTo(0.1, 0.15); tick.lineTo(-0.05, -0.02); tick.lineTo(-0.09, 0.05); tick.closePath(); const marks = many(new THREE.ShapeGeometry(tick), glow(0x12b35f, 1, { toneMapped: false }), N); g.add(marks); const pr = Array.from({ length: N }, (_, i) => ({ b: bags.take(['suitcase', 'duffel', 'backpack', 'suitcase', 'flat'][i % 5], [0xe5533d, 0x5b7fd6, 0xf0b13a, 0x9a68c4, 0xe3e7ea, 0xf08fa8, 0xc9783f][i % 7]), s: i * PITCH, done: false })).map((p) => ({ ...p, h: p.b.h * 1.05 }));
 
   // screens
   const log = []; let word = 0; let on = 0; let mode = 'rest';
@@ -38,30 +38,31 @@ export function serial(ctx, x, z, ry) {
   const rope = new Rope(0.05, 0x27303a); g.add(rope.mesh); const plug = new Batch().add(rbox(0.5, 0.28, 0.34, 0.06), { p: [0, 0, 0.06], c: C.amber }).add(rbox(0.36, 0.17, 0.16, 0.03), { p: [0, 0, -0.15], c: C.white }).add(cyl(0.07, 0.1, 0.2, 12), { p: [0, 0, 0.3], r: [Math.PI / 2, 0, 0], c: C.dark }).build(); for (const s of [-1, 1]) { const q = new Batch().add(cyl(0.05, 0.05, 0.42, 10), { p: [s * 0.27, 0, 0.05], r: [Math.PI / 2, 0, 0], c: C.pale }).build(); plug.add(q); } lines.push(outline(plug, 0.018)); g.add(plug);
   const halo = new THREE.Mesh(ring(0.42, 0.028, 8, 36), glow(C.amber, 1.3, { transparent: true })); halo.position.set(PORT.x, PORT.y, 0.62); halo.scale.y = 0.78; g.add(halo); const bytes = many(box(0.085, 0.085, 0.085), glow(0x5cf5a0, 1, { toneMapped: false }), 12); g.add(bytes);
 
-  const P = REST.clone(); const V = v3(); let tilt = -1.2; let k = 0; const from = v3(); let since = 0; let beat = 0; let moved = 0; let hitThis = false; let pull = 0; const aimP = v3(); const p0 = v3(); const d0 = v3(-0.05, 0.02, 0.55); const p1 = v3(); const d1 = v3(); const o = v3(); let every = 0; let wave = 0; let played = false;
-  const say = (t) => { if (me.on) ctx.status(t); };
+  const P = REST.clone(); const V = v3(); let tilt = -1.2; let k = 0; const from = v3(); let since = 0; let beat = 0; let moved = 0; let hitThis = false; let pull = 0; const aimP = v3(); const p0 = v3(); const d0 = v3(-0.05, 0.02, 0.55); const p1 = v3(); const d1 = v3(); const o = v3(); let every = 0; let wave = 0;
+  const say = ctx.status;
   const plugIn = () => { if (mode === 'going' || mode === 'in') return; from.copy(P); k = 0; mode = 'going'; };
-  const pop = (hold) => { mode = hold ? 'held' : 'rest'; since = 0; on = 0; V.set(-1.6, 1.4, 1.2); snd.hit('cable', 0.9); snd.powerDown(); fx.emit(S.world(PORT.x, PORT.y, 0.75), 0xffd27a, 10, 1.6); pc.redraw(); crt.redraw(); say('Cable out. The service waits for it to come back.'); };
+  const pop = (hold) => { mode = hold ? 'held' : 'rest'; since = 0; on = 0; V.set(-1.6, 1.4, 1.2); snd.hit('cable', 0.9); snd.powerDown(); fx.emit(S.world(PORT.x, PORT.y, 0.75), 0xffd27a, 10, 1.6); pc.redraw(); crt.redraw(); say('Cable out. The service doesn’t give up, it waits.'); };
   const me = {
     S, on: false, toggle() { if (mode === 'in') pop(false); else plugIn(); },
-    enter() { me.on = true; return on ? 'Connected. The device is working.' : 'The service is waiting for the device.'; }, leave() { me.on = false; me.up(); },
+    enter() { me.on = true; return on ? 'Connected, and they understand each other.' : 'The service is ready. It just needs the cable.'; }, leave() { me.on = false; me.up(); },
+    far: { hit: (i) => me.hover(i) || S.miss(i, o.set(1.2, 1.1, 0.3)) < 0.95, run: () => me.toggle() },
     hover: (i) => S.miss(i, plug.position) < 0.42 || S.miss(i, PORT) < 0.3, down(i) { if (S.miss(i, plug.position) < 0.46) { if (mode === 'in') { mode = 'pull'; pull = 0; S.point(i, GRAB, aimP); p0.copy(aimP); from.copy(aimP); } else { mode = 'held'; snd.hit('cable', 0.3); } me.move(i); return true; } if (S.miss(i, PORT) < 0.4) { plugIn(); return true; } return false; },
     move(i) { S.point(i, GRAB, aimP); if (mode === 'pull') { pull = Math.hypot(aimP.x - from.x, aimP.y - from.y); if (pull > 0.42) pop(true); } aimP.x = clamp(aimP.x, -1.9, 2.4); aimP.y = clamp(aimP.y, 0.2, 2.5); if (mode === 'held' && since > 0.35 && Math.hypot(aimP.x - PORT.x, aimP.y - PORT.y) < 0.24) plugIn(); }, up() { if (mode === 'held') { mode = 'rest'; V.set(0, 0, 0); } else if (mode === 'pull') mode = 'in'; pull = 0; },
     update(dt, t, player) {
-      if (!S.near(player) && !me.on && !on) { if (every++ % 3) return; } since += dt;
+      if (!S.near(player) && !me.on && !on && mode === 'rest' && V.lengthSq() < 0.01) { if (every++ % 3) return; } since += dt;
       if (mode === 'held') P.lerp(aimP, ease(dt, 22)); else if (mode === 'rest') { V.addScaledVector(o.copy(REST).sub(P), dt * 46); V.multiplyScalar(Math.exp(-dt * 3.6)); P.addScaledVector(V, dt); }
-      else if (mode === 'going') { k += dt / (reduce ? 0.3 : 0.62); const a = smooth(clamp(k / 0.66)); const q = clamp((k - 0.7) / 0.22); P.lerpVectors(from, o.set(PORT.x, PORT.y, PORT.z + 0.5), a); P.z += -0.5 * q * q + 0.1 * Math.sin(clamp((k - 0.6) / 0.12) * Math.PI); if (k >= 0.94) { mode = 'in'; since = 0; P.copy(PORT); snd.thunk(); fx.emit(S.world(PORT.x, PORT.y, 0.72), 0x9dffc4, 18, 2.2); wave = 1; played = true; } }
+      else if (mode === 'going') { k += dt / (reduce ? 0.3 : 0.62); const a = smooth(clamp(k / 0.66)); const q = clamp((k - 0.7) / 0.22); P.lerpVectors(from, o.set(PORT.x, PORT.y, PORT.z + 0.5), a); P.z += -0.5 * q * q + 0.1 * Math.sin(clamp((k - 0.6) / 0.12) * Math.PI); if (k >= 0.94) { mode = 'in'; since = 0; P.copy(PORT); snd.thunk(); fx.emit(S.world(PORT.x, PORT.y, 0.72), 0x9dffc4, 18, 2.2); wave = 1; } }
       else { o.copy(PORT); if (mode === 'pull') { o.z += Math.min(0.12, pull * 0.3); o.x += Math.sin(t * 60) * pull * 0.02; } else if (since < 0.3) o.z += 0.05 * Math.sin((since / 0.3) * Math.PI) * (1 - since / 0.3); P.lerp(o, ease(dt, 30)); }
       const near = mode === 'held' || mode === 'going' ? clamp(1.3 - Math.hypot(P.x - PORT.x, P.y - PORT.y)) : mode === 'rest' ? 0 : 1; tilt += ((mode === 'rest' ? -1.25 + V.x * 0.12 : mix(-0.5, 0, near)) - tilt) * ease(dt, 14); plug.position.copy(P); plug.rotation.set(tilt, 0, mode === 'rest' ? clamp(V.x * 0.16, -0.5, 0.5) : 0); if (mode === 'going' && k > 0.6) plug.rotation.x = 0;
       p1.set(0, -Math.sin(plug.rotation.x), Math.cos(plug.rotation.x)); d1.copy(p1).multiplyScalar(0.55); p1.multiplyScalar(0.38).add(P); wave *= Math.exp(-dt * 3); rope.set(PC, d0, p1, d1, 0.42 + wave * 0.12 * Math.sin(t * 24));
-      if (mode === 'in' && !on && since > 0.55) { on = 1; beat = 0.99; snd.powerUp(); snd.fixed(); pc.redraw(); crt.redraw(); say('Connected. The bytes make sense and the device works again.'); }
-      const link = mode === 'in' || mode === 'pull'; for (let i = 0; i < 12; i++) { const u = 1 - ((i / 12 + t * 0.42) % 1); if (link && 1 - u < since * 1.8) { rope.at(u, o); bytes.put(i, o.x, o.y, o.z, 1 + 0.5 * Math.sin(u * 40), t * 3, t * 2); } else bytes.put(i, 0, -9, 0, 0); }
+      if (mode === 'in' && !on && since > 0.55) { on = 1; beat = 0.99; snd.powerUp(); snd.fixed(); pc.redraw(); crt.redraw(); say('Connected. The bytes make sense, and the device is running.'); }
+      const link = mode === 'in' || mode === 'pull'; bytes.visible = link; for (let i = 0; i < 12; i++) { const u = 1 - ((i / 12 + t * 0.42) % 1); if (link && 1 - u < since * 1.8) { rope.at(u, o); bytes.put(i, o.x, o.y, o.z, 1 + 0.5 * Math.sin(u * 40), t * 3, t * 2); } else bytes.put(i, 0, -9, 0, 0); }
       halo.visible = !link; halo.material.opacity = 0.55 + 0.4 * Math.sin(t * 4); halo.scale.set(1 + 0.06 * Math.sin(t * 4), 0.78 + 0.05 * Math.sin(t * 4), 1); lamp.material.color.set(on ? C.green : C.red).multiplyScalar(on ? 1 : 0.45 + 0.55 * (Math.sin(t * 5) > 0)); lamp2.material.color.set(C.amber).multiplyScalar(on && Math.sin(t * 13) > 0 ? 1 : 0.3);
       // one beat: the belt steps on, the arm stamps
       if (on) { beat += dt / BEAT; if (beat >= 1) { beat -= 1; moved = 0; hitThis = false; pr.forEach((p) => { p.s0 = p.s; }); log.push(WORDS[word++ % WORDS.length]); pc.redraw(); crt.redraw(); } }
       const step = back(clamp(beat / 0.42), 1.1); if (on) { const d = (step - moved) * PITCH; moved = step; bm.map.offset.y -= d; pr.forEach((p) => { p.s += d; if (p.s > T.total - 0.2) { p.s -= N * PITCH; p.done = false; } }); }
       const sx = 5 - STAMP_X; const under = pr.reduce((a, p) => (Math.abs(p.s - sx) < Math.abs(a.s - sx) ? p : a), pr[0]); const top = 2.02 + under.h - 2.18 + 0.41; let hy = 1.15; if (on) { const q = beat; if (q > 0.5 && q < 0.62) hy += 0.16 * Math.sin(((q - 0.5) / 0.12) * Math.PI * 0.5); else if (q >= 0.62 && q < 0.8) hy = mix(1.31, top, clamp((q - 0.62) / 0.05) ** 2); else if (q >= 0.8) hy = mix(top, 1.15, back((q - 0.8) / 0.2, 1.2)); if (q > 0.67 && !hitThis) { hitThis = true; under.done = Math.abs(under.s - sx) < 0.5; under.sq = 1; if (me.on) snd.hit('plastic', 0.55, 0.5); fx.emit(S.world(STAMP_X, 2.05 + under.h, -0.7), 0x6bf0a4, 6, 1.3); } }
-      wake += ((on ? 1 : 0) - wake) * ease(dt, on ? 5 : 2.2); pose(mix(1.25, REACH, wake), mix(0.1 + 0.015 * Math.sin(t * 1.4), hy, wake)); pr.forEach((p, i) => { p.sq = (p.sq || 0) * Math.exp(-dt * 9); const kx = clamp(Math.min(p.s, T.total - p.s) * 3); const hh = p.h * (1 - p.sq * 0.22); boxes.put(i, 5 - p.s, 2.03 + hh / 2, -0.98, 0, p.w * 1.2 * kx, hh * kx, p.w * kx); marks.put(i, 5 - p.s - 0.12, 2.03 + hh * 0.45, -0.98 + p.w / 2 + 0.012, p.done ? kx * (1 + p.sq * 0.6) : 0); });
-    }, get played() { return played; } };
+      wake += ((on ? 1 : 0) - wake) * ease(dt, on ? 5 : 2.2); pose(mix(1.25, REACH, wake), mix(0.1 + 0.015 * Math.sin(t * 1.4), hy, wake)); pr.forEach((p, i) => { p.sq = (p.sq || 0) * Math.exp(-dt * 9); const kx = clamp(Math.min(p.s, T.total - p.s) * 3); const hh = p.h * (1 - p.sq * 0.22); g.localToWorld(o.set(5 - p.s, 2.03, -0.98)); p.b.put(o.x, o.y, o.z, ry, 1.05 * kx, 1.05 * kx * (1 - p.sq * 0.22)); marks.put(i, 5 - p.s - 0.12, 2.03 + hh * 0.5, -0.98 + p.b.d * 0.53 + 0.05, p.done ? kx * (1 + p.sq * 0.6) : 0); });
+    } };
   let wake = 0; pose(1.25, 0.1); return me;
 }

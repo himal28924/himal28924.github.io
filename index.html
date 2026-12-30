@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// The 3D story is the front page on a computer. This simple page stays for phones, for ?cv, for links to a #section, and wherever 3D or motion is unwanted.
+(function () {
+  try {
+    if (/[?&]cv\b/.test(location.search) || location.hash || innerWidth < 900 || !matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) location.replace('explosion/');
+  } catch (e) { /* stay here */ }
+})();
+</script>
 <title>Himal Sharma – Software Developer</title>
 <meta name="description" content="Himal Sharma, software developer in Denmark. Software in C#/.NET and Azure that has to work: secure APIs, web portals, device integrations and the tests that prove them.">
 <meta property="og:title" content="Himal Sharma – Software Developer">
@@ -95,7 +104,7 @@
 
   @media (max-width: 800px) {
     body { font-size: 16px; }
-    nav ul { display: none; }
+    nav ul, .btn.story3d { display: none; }
     .hero .wrap { grid-template-columns: 1fr; padding-top: 48px; padding-bottom: 52px; }
     .hero .wrap > img { order: -1; width: 120px; height: 120px; }
     .hero h1 { font-size: 32px; }
@@ -118,6 +127,7 @@
       <li><a href="#code">Code</a></li>
       <li><a href="#about">About</a></li>
       <li><a href="#contact">Contact</a></li>
+      <li><a href="explosion/">3D story</a></li>
     </ul>
   </div>
 </nav>
@@ -130,6 +140,7 @@
       <p class="lead">Secure APIs, web portals, services that talk to hardware, safe deployments, and the tests that prove it all works. I've spent two years doing this in C#/.NET and Azure for medical devices, where a bug can reach a patient. I bring that same care to any product.</p>
       <div class="btns">
         <a class="btn primary" href="#work">See what I've solved</a>
+        <a class="btn ghost story3d" href="explosion/">See my story in 3D</a>
         <a class="btn ghost" href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a>
         <a class="btn ghost" href="https://github.com/himal28924">GitHub</a>
       </div>

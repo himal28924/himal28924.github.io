@@ -20,19 +20,12 @@ export function rng(seed) {
 
 // ---------- tileable noise ----------
 function tileNoise(size, cells, rand) {
-  const g = new Float32Array(cells * cells);
-  for (let i = 0; i < g.length; i++) g[i] = rand();
-  const out = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) {
-    const fy = (y / size) * cells; const y0 = Math.floor(fy); let ty = fy - y0; ty = ty * ty * (3 - 2 * ty);
-    const ya = (y0 % cells) * cells; const yb = ((y0 + 1) % cells) * cells;
-    for (let x = 0; x < size; x++) {
-      const fx = (x / size) * cells; const x0 = Math.floor(fx); let tx = fx - x0; tx = tx * tx * (3 - 2 * tx);
-      const xa = x0 % cells; const xb = (x0 + 1) % cells;
-      const top = g[ya + xa] + (g[ya + xb] - g[ya + xa]) * tx;
-      const bot = g[yb + xa] + (g[yb + xb] - g[yb + xa]) * tx;
-      out[y * size + x] = top + (bot - top) * ty;
-    }
+  const g = new Float32Array(cells * cells); for (let i = 0; i < g.length; i++) g[i] = rand();
+  const out = new Float32Array(size * size); const A = new Uint16Array(size); const B = new Uint16Array(size); const T = new Float64Array(size); // where each column lies between its two grid points
+  for (let x = 0; x < size; x++) { const f = (x / size) * cells; const i = Math.floor(f); const t = f - i; A[x] = i % cells; B[x] = (i + 1) % cells; T[x] = t * t * (3 - 2 * t); }
+  for (let y = 0, o = 0; y < size; y++) {
+    const ya = A[y] * cells; const yb = B[y] * cells; const ty = T[y];
+    for (let x = 0; x < size; x++, o++) { const a = A[x]; const b = B[x]; const t = T[x]; const top = g[ya + a] + (g[ya + b] - g[ya + a]) * t; const bot = g[yb + a] + (g[yb + b] - g[yb + a]) * t; out[o] = top + (bot - top) * ty; }
   }
   return out;
 }
@@ -88,20 +81,11 @@ export const grunge = makeGrunge(512);
 
 // ---------- materials ----------
 export const quality = { fast: false };
-/** 0 = filmed, 1 = drawn: no grime, and the light falls in flat steps */
-export const drawn = { value: 0 };
-const CEL = `
-  if (uDraw > .003) { vec3 W = vec3(.3, .55, .15); vec3 lit = max(outgoingLight - totalEmissiveRadiance, 0.); vec3 base = diffuseColor.rgb; float L = dot(lit, W) / (dot(base, W) + .03); float a = max(fwidth(L), .004);
-    float st = .09 + .27 * smoothstep(.1 - a, .1 + a, L) + .52 * smoothstep(.42 - a, .42 + a, L) + .75 * smoothstep(1.9 - a, 1.9 + a, L); vec3 hue = lit / (base + .06); hue /= dot(hue, W) + .02; vec3 tint = mix(vec3(1.), clamp(hue, .3, 2.2), .45);
-    tint = mix(tint * vec3(.82, .86, 1.3), tint, smoothstep(.1, .8, st)); outgoingLight = mix(outgoingLight, base * tint * st + totalEmissiveRadiance, uDraw); }
-  #include <opaque_fragment>`;
-/** gives a lit material without grime the same drawn light */
-export function cel(m) { if (m.userData.cel || m === glassMat) return; m.userData.cel = true; const old = m.onBeforeCompile; const key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { old.call(m, s, r); if (s.fragmentShader.includes('uDraw')) return; s.uniforms.uDraw = drawn; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDraw;').replace('#include <opaque_fragment>', CEL); }; m.customProgramCacheKey = () => 'cel' + key; }
 // Every material gets object-space grime, scratches, grain and soot, so nothing is a flat colour.
 function patch(shader) {
   const m = this;
   shader.uniforms.tGrunge = { value: grunge };
-  shader.uniforms.uDraw = drawn; shader.uniforms.uG = m.userData.g; if (quality.fast) shader.fragmentShader = '#define FAST_GRIME\n' + shader.fragmentShader;
+  shader.uniforms.uG = m.userData.g; if (quality.fast) shader.fragmentShader = '#define FAST_GRIME\n' + shader.fragmentShader;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -111,7 +95,7 @@ function patch(shader) {
       #endif`);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>
-      uniform sampler2D tGrunge; uniform float uDraw; uniform vec4 uG; varying vec3 vOP; varying vec3 vON;
+      uniform sampler2D tGrunge; uniform vec4 uG; varying vec3 vOP; varying vec3 vON;
       vec4 triG(float s){
         #ifdef FAST_GRIME
           vec3 a = abs(vON), g = vOP * s; vec2 u = a.x > a.y && a.x > a.z ? g.zy : a.y > a.z ? g.xz : g.xy;
@@ -123,8 +107,8 @@ function patch(shader) {
         return texture2D(tGrunge, p.zy) * w.x + texture2D(tGrunge, p.xz) * w.y + texture2D(tGrunge, p.xy) * w.z;
       }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
-      vec4 gr = triG(uG.x); vec4 grBig = triG(uG.x * .23); gr = mix(gr, vec4(.6, 0., .5, .5), uDraw);
-      float soot = smoothstep(1.02 - uG.w, 1.3 - uG.w, grBig.r * .75 + gr.r * .45) * (1. - uDraw);
+      vec4 gr = triG(uG.x); vec4 grBig = triG(uG.x * .23);
+      float soot = smoothstep(1.02 - uG.w, 1.3 - uG.w, grBig.r * .75 + gr.r * .45);
       diffuseColor.rgb *= (.8 + .34 * gr.r) * mix(1., .1, soot);`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = clamp(roughnessFactor + (gr.r - .5) * uG.y + gr.g * uG.y * .7 + soot * .45, .05, 1.);`)
@@ -132,22 +116,21 @@ function patch(shader) {
       metalnessFactor *= 1. - soot * .75;`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
-        float hgt = (gr.b * .35 - gr.g * .8 + gr.r * .9) * uG.z * (1. - uDraw);
+        float hgt = (gr.b * .35 - gr.g * .8 + gr.r * .9) * uG.z;
         vec3 sp = -vViewPosition;
         vec3 sx = dFdx(sp), sy = dFdy(sp);
         vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
         float det = dot(sx, r1) * faceDirection;
         vec3 grad = sign(det) * (dFdx(hgt) * r1 + dFdy(hgt) * r2);
         normal = normalize(abs(det) * normal - grad);
-      }`)
-    .replace('#include <opaque_fragment>', CEL);
+      }`);
 }
 /** g = [texture scale, roughness variation, bump height, soot 0..1] */
 export function mat(opts, g = [0.6, 0.3, 0.002, 0]) {
   const { physical, ...rest } = opts;
   const m = physical ? new THREE.MeshPhysicalMaterial(rest) : new THREE.MeshStandardMaterial(rest);
   m.vertexColors = true;
-  m.userData.cel = true; m.userData.g = { value: new THREE.Vector4(...g) };
+  m.userData.g = { value: new THREE.Vector4(...g) };
   m.onBeforeCompile = patch;
   m.customProgramCacheKey = () => 'grunge' + quality.fast;
   return m;
@@ -169,7 +152,7 @@ export const M = {
 };
 export const glassMat = new THREE.MeshPhysicalMaterial({
   color: 0x9fb0a6, metalness: 0, roughness: 0.03, transparent: true, opacity: 0.2,
-  specularIntensity: 1, ior: 1.7, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 3.4,
+  specularIntensity: 1, ior: 1.7, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, envMapIntensity: 3.4,
 });
 // clear in the middle, bright where it turns away or catches a light: that is what reads as glass
 glassMat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
@@ -183,8 +166,8 @@ const _m = new THREE.Matrix4(); const _q = new THREE.Quaternion(); const _e = ne
 const _p = new THREE.Vector3(); const _s = new THREE.Vector3(); const _c = new THREE.Color();
 export const flatGeo = (g, copy) => (g.index ? g.toNonIndexed() : copy ? g.clone() : g);
 function prep(geo, color) {
-  let g = flatGeo(geo, true);
-  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+  const src = geo.index ? geo.toNonIndexed() : geo; const g = new THREE.BufferGeometry(); // a plain copy: clone() would build a rounded box all over again
+  for (const k of ['position', 'normal', 'uv', 'color']) if (src.attributes[k]) g.setAttribute(k, src === geo ? src.attributes[k].clone() : src.attributes[k]);
   const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   if (!g.attributes.color || color !== undefined) {
@@ -193,7 +176,6 @@ function prep(geo, color) {
     for (let i = 0; i < n; i++) { arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; }
     g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
   }
-  g.morphAttributes = {}; g.clearGroups();
   return g;
 }
 /** joins identical vertices so the GPU shades each one once */

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { M, quality, drawn as drawnK, cel, canvas, tex, rng, rbox, Part, box, cyl } from './kit.js';
+import { M, quality, canvas, tex, rng, rbox, Part, box, cyl } from './kit.js';
 import * as PT from './parts.js';
 import { buildRoom } from './room.js';
 import { World, Body, Rope, boxColliders } from './physics.js';
@@ -11,7 +11,9 @@ import { tableTennisBall, shuttlecock, volleyball, landline } from './playthings
 import { himal } from './hero.js';
 import * as snd from './audio.js';
 import { hostNepal, go, makeMap, warmUp } from './shell.js';
+import { openGuide, guideSeen } from './guide.js';
 
+performance.mark('t_main');
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -28,17 +30,21 @@ try { renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: false, p
 function fail() { $('fallback').hidden = false; document.body.classList.remove('loading'); }
 const gpu = (() => { const g = renderer.getContext(); const d = g.getExtension('WEBGL_debug_renderer_info'); return d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ''; })();
 const strong = params.get('q') === 'high' || (mid && /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M|Arc/i.test(gpu)); quality.fast = !strong; if (!strong) M.gloss.clearcoat = 0;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = strong ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.setClearColor(0x000000, 1); renderer.autoClear = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = strong ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.setClearColor(0x000000, 1); renderer.autoClear = false; renderer.debug.checkShaderErrors = params.get('debug') === 'shaders'; /* asking for the logs makes the browser wait for every shader */
 canvasEl.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(); });
 
+performance.mark('t_gl');
+const post = new Post(renderer, light ? { samples: 2, taps: 20, smoke: 0.34, plain: true } : strong ? { samples: 4, taps: 56, smoke: 0.5 } : { samples: 2, taps: 26, smoke: 0.36, plain: true });
+const warmed = [post.warm()]; // the graphics driver builds shaders on its own threads, so it gets work while the parts are made here
+const compile = (o, to = scene) => { renderer.setRenderTarget(post.probe); const job = renderer.compileAsync(o, camera, to); renderer.setRenderTarget(null); return job; };
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0b0605, 0.022);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60);
 const C = v3(-1.5, 3.75, 0.35); // centre of the blast
 
-await Promise.all(['800 40px Archivo', '700 40px Archivo', '600 40px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => 0)));
-await new Promise((r) => setTimeout(r, 30));
+const step = window.loadStep || (() => 0); const nap = () => new Promise((r) => setTimeout(r)); // lets the page draw between two pieces of work
+await Promise.race([(window.fontsReady || Promise.resolve()).then(() => Promise.all(['800 40px Archivo', '700 40px Archivo', '600 40px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => 0)))), new Promise((r) => setTimeout(r, 900))]); // labels are painted with these, but never wait long
+step(0.4); await nap();
 
-const figure = himal({ top: 0x2f5fa8, trousers: 0x2b2f3a, pack: true, lit: true, skin: 0xd29a70 });
 performance.mark('t_fonts');
 // ---------- light ----------
 { // studio-style reflections: a hot window, a dim ceiling, thin strips that slide over metal edges
@@ -54,7 +60,7 @@ const psuGlow = new THREE.PointLight(0xff7a28, 5, 4.5, 1.8); psuGlow.position.se
 const torch = psuGlow; // before the blast it glows in the PSU, afterwards it follows the pointer
 let nicLight;
 
-performance.mark('t_env');
+performance.mark('t_env'); step(0.45); await nap();
 // ---------- room ----------
 const R = buildRoom(); scene.add(R.room); nicLight = R.crtLight; const crtHome = nicLight.position.clone(); scene.add(nicLight); const shaft = makeShaft(); scene.add(shaft);
 
@@ -99,7 +105,7 @@ function pathShot(u, out) { // eases into every stop
   setShot(out, PATH[i], PATH[i + 1], e); curveP.getPoint(t, out.p); curveL.getPoint(t, out.l); if (i >= I.laptop && i < I.door) out.p.z += Math.sin(e * Math.PI) * 1.4; return out;
 }
 
-performance.mark('t_room');
+performance.mark('t_room'); warmed.push(compile(scene)); step(0.55);
 // ---------- parts ----------
 const world = new World(); const heroes = [];
 const E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
@@ -107,7 +113,7 @@ function hero(obj, o) {
   const b = new Body({ cols: boxColliders(obj.userData.box), mass: 1, sound: obj.userData.sound, k: o.k, name: obj.name });
   const s = obj.userData.box.getSize(v3(0, 0, 0)); b.mass = clamp(obj.userData.density * Math.cbrt(s.x * s.y * s.z + 0.004) * 2.6, 0.25, 9); b.inertia = 0.32 * b.mass * b.radius * b.radius;
   b.home.set(...o.at); b.homeQ.copy(o.q || E(...o.r)); const st = o.from; b.start.copy(st ? v3(...st) : C); b.startQ.copy(o.fromQ || (o.fromR ? E(...o.fromR) : st ? E(0, 0, 0) : b.homeQ)); b.spin.set(...(o.spin || [0, 0, 0])); b.size = s.length() * 0.5; b.obj = obj; b.hiddenBefore = !st || !!o.hide; b.delay = o.delay || 0; b.range = o.range; b.still = !!o.still;
-  world.add(b); heroes.push(b); scene.add(obj); return b;
+  obj.visible = !b.hiddenBefore && !b.range; b.pos.copy(b.start); b.q.copy(b.startQ); world.add(b); heroes.push(b); scene.add(obj); return b;
 }
 const bd = [0, 1, 2].map((i) => { const P = PT.motherboard(i); return [P.build(), P.center]; }); const BO = [-0.62, 1.78, -0.88]; const bAt = (i) => [BO[0] + bd[i][1][0], BO[1] + bd[i][1][1], BO[2]];
 hero(bd[0][0], { at: [1.15, 5.35, 2.5], r: [-0.45, -0.3, 0.5], from: bAt(0), spin: [1, 0, 0] });
@@ -119,69 +125,14 @@ hero(PT.ram().build(), { at: [-2.75, 5.35, 3.6], r: [0.35, 0.5, -0.45], from: [0
 hero(PT.ram().build(), { at: [2.55, 4.75, 4.0], r: [-0.5, -0.5, 0.75], from: [0.1, 2.82, -0.66], fromR: [Math.PI / 2, 0, 0], spin: [1, 0, 1] });
 hero(PT.hdd().build(), { at: [-3.9, 3.6, 2.8], r: [-0.22, 0.34, 1.52], from: [1.36, 2.5, -0.1], fromR: [-Math.PI / 2, 0, Math.PI / 2], spin: [0, 1, 0] });
 hero(PT.disc().build(), { at: [1.15, 1.2, 6.9], r: [-0.5, -0.45, 0.1], from: [1.36, 3.4, 0], fromR: [Math.PI / 2, 0, 0], spin: [1, 0, 0] });
-hero(PT.psuShell().build(), { at: [-1.35, 5.75, 2.6], r: [0.45, Math.PI - 0.25, -0.22], spin: [1, 0, 0] });
-hero(PT.psuShell({ bottom: true }).build(), { at: [-0.35, 2.75, 1.35], r: [-0.7, Math.PI + 0.5, 0.35], spin: [0, 1, 0] });
-hero(PT.psuGuts().build(), { at: [-1.35, 3.85, 2.55], r: [-0.42, 0.38, 0.16], spin: [0, 1, 0] });
-hero(PT.fan({ s: 0.76, grill: true, broken: true }).build(), { at: [-5.6, 3.1, 1.3], r: [-0.1, 0.6, 0.2], spin: [1, 0, 1] });
-hero(PT.transformer().build(), { at: [0.35, 4.35, 3.5], r: [0.5, -0.5, 0.4], spin: [1, 1, 0] });
-hero(PT.coil().build(), { at: [-0.95, 4.72, 3.95], r: [0.45, 0.35, 0.2], spin: [1, 2, 0] });
-hero(PT.coil().build(), { at: [3.3, 2.05, 5.1], r: [0.9, 0.2, 0.5], spin: [2, 0, 0] });
-hero(PT.bigCap().build(), { at: [-1.95, 3.45, 4.35], r: [-0.55, 1.05, 0.3], spin: [1, 0, 1] });
-hero(PT.bigCap().build(), { at: [5.3, 1.7, 3.4], r: [0.9, -0.6, 0.2], spin: [0, 2, 0] });
-hero(PT.sink().build(), { at: [-0.1, 5.35, 4.8], r: [0.8, 0.4, 0.5], spin: [1, 0, 0] });
-hero(PT.fuse().build(), { at: [-1.35, 4.05, 5.1], r: [0.3, 0.2, 0.9], spin: [2, 1, 0] });
-hero(PT.sidePanel().build(), { at: [6.4, 3.6, -0.6], r: [0.15, -0.65, 0.35], from: [1.5, 2.6, -1.2], hide: true, spin: [0, 0, 0] });
-// the memories
-const lapP = laptop(); const lapB = hero(lapP.build(), { at: HP.toArray(), q: HQ, k: 1.8, spin: [0, 1, 0], still: true });
-const postB = hero(letterbox().build(), { at: MP.toArray(), q: MQ, k: 1.8, spin: [0, 1, 0], still: true });
-const phoneB = hero(keypadPhone(true).build(), { at: FP.toArray(), q: FQ, k: 1.8, spin: [1, 0, 0], still: true });
-const yardP = yard(); const yardB = hero(yardP.build(), { at: YP.toArray(), q: YQ, k: 2.4, range: [I.photo + 0.5, 99], still: true });
-const doorP = airportDoor(); const doorB = hero(doorP.build(), { at: AP.toArray(), q: AQ, k: 2.4, range: [I.phone + 0.5, 99], still: true });
 // things to play with
 const llP = landline(); const DESK = v3(1.4, 0, 1.95); const llB = hero(llP.build(), { at: [5.5, 2.75, 2.4], r: [0.75, -0.5, 0.35], from: DESK.toArray(), fromR: [0, -0.3, 0], spin: [1, 1, 0] }); llB.shrink = true;
-const tall = innerWidth < innerHeight; const BALLS = [[tableTennisBall(), [1.35, 2.75, 7.3], [0.1, 0, 0], 'Table tennis: good without even trying.'], [shuttlecock(), tall ? [0.55, 5.3, 5.4] : [-0.75, 5.35, 5.7], [0.5, 0.3, 2.5], 'Badminton: I still play.'], [volleyball(), tall ? [-0.85, 4.5, 5.4] : [2.75, 3.2, 6.1], [0.3, 0.5, 0.2], 'Volleyball: let’s not talk about it.']].map(([P, at, r, line], i) => { const b = hero(P.build(), { at, r, spin: [1, 1, 1] }); b.ball = i; b.line = line; b.k = i === 0 ? 1.5 : 1.1; return b; });
+step(0.6);
 const sd = PT.screwdriver().build(); sd.children[0].castShadow = true;
 const sdB = hero(sd, { at: [0.9, 6.35, 3.5], r: [0.25, 0.3, 2.15], from: [R.psuPos.x, R.psuPos.y, 0.6], spin: [0, 0, 1] });
 
-performance.mark('t_heroes');
-// ---------- small debris, instanced ----------
-const rand = rng(1234); const sets = []; const pathPts = Array.from({ length: 180 }, (_, i) => curveP.getPoint(i / 179)); const early = pathPts.slice(0, 48); const VIEWS = HANDS.map((i) => [PATH[i].p, SUBJ[i][0], SUBJ[i][1]]).map(([a, b, r]) => { const d = b.clone().sub(a); const a2 = a.clone().addScaledVector(d, -0.35); d.multiplyScalar(1.35); const L = d.length(); return { a: a2, d: d.normalize(), L, r }; });
-const heroSpace = heroes.map((h) => ({ p: h.home, r: h.radius * 0.8 }));
-// nothing big may stand between the camera and what it is looking at
-for (const h of heroes) { if (h.still || h.range || h.ball !== undefined) continue; for (let t = 0; t < 30; t++) { let moved = false; for (const { a, d, L, r } of VIEWS) { const q = h.home.clone().sub(a); const k = q.dot(d); if (k < -0.6 || k > L + 0.4) continue; const c = a.clone().addScaledVector(d, k); const off = h.home.clone().sub(c); const need = Math.min(r, 0.35 + (r - 0.35) * clamp(k / L)) + h.radius * 0.6; if (off.length() < need) { if (off.length() < 0.05) off.set(1, 0.3, 0); h.home.copy(c).add(off.setLength(need + 0.02)); if (h.home.y < 0.8) h.home.y = 0.8; moved = true; } } if (!moved) break; } }
-function place(near, r) {
-  for (let t = 0; t < 60; t++) {
-    const p = near && rand() < 0.4 ? rand.pick(early).clone().add(v3(rand.range(-1.3, 1.3), rand.range(-1, 1), rand.range(-1.3, 0.4))) : C.clone().add(v3(rand.range(-1, 1), rand.range(-0.62, 0.95), rand.range(-0.45, 1.25)).normalize().multiplyScalar(0.9 + Math.pow(rand(), 0.8) * 7.6));
-    if (p.y < 0.35 || p.y > 8 || p.z < -2.6 || p.z > 12 || Math.abs(p.x) > 7) continue;
-    if (p.z > 6.4 && r > 0.15) continue; if (pathPts.some((q) => q.distanceTo(p) < 0.5 + r)) continue;
-    // keep the view of every hands-on stop open
-    if (VIEWS.some(({ a, d, L, r: R0 }) => { const k = p.clone().sub(a).dot(d); return k > -0.3 && k < L + 0.2 && p.distanceTo(a.clone().addScaledVector(d, k)) < R0; })) continue;
-    if (heroSpace.some((h) => h.p.distanceTo(p) < h.r + r)) continue;
-    return p;
-  }
-  return null;
-}
-let letters;
-for (const kind of PT.smallKinds()) {
-  const geos = kind.P.geos(); const box3 = new THREE.Box3(); geos.forEach(([, g]) => { g.computeBoundingBox(); box3.union(g.boundingBox); }); const cols0 = boxColliders(box3); const items = [];
-  const count = Math.round(kind.share * (light ? 0.42 : 1));
-  for (let i = 0; i < count; i++) {
-    const sc = rand.range(0.9, 1.45); const cols = cols0.map((c) => ({ l: c.l.clone().multiplyScalar(sc), r: c.r * sc, w: v3(0, 0, 0) })); const b = new Body({ cols, mass: clamp(kind.P.density * 0.32 * sc, 0.06, 1), sound: kind.P.sound, name: kind.P.name });
-    const p = place(kind.near, b.radius); if (!p) continue; b.home.copy(p); b.homeQ.setFromEuler(new THREE.Euler(rand() * 6.28, rand() * 6.28, rand() * 6.28)); b.startQ.copy(b.homeQ); b.start.copy(C).add(v3(rand.range(-0.5, 0.5), rand.range(-0.3, 0.3), rand.range(-0.4, 0.4))); b.spin.set(rand.int(-3, 3), rand.int(-3, 3), rand.int(-2, 2)); b.delay = rand.range(0, 0.12); b.scale = sc; b.size = b.radius; b.hiddenBefore = true; world.add(b); items.push(b);
-  }
-  const meshes = geos.map(([m, g], i) => { const im = new THREE.InstancedMesh(g, m, items.length); im.frustumCulled = false; im.castShadow = !kind.glass; im.receiveShadow = true; if (kind.glass) im.renderOrder = 3; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.visible = false; scene.add(im); return im; });
-  meshes.slice(1).forEach((m) => { m.instanceMatrix = meshes[0].instanceMatrix; }); sets.push({ items, meshes });
-  if (kind.key) { // printed letters
-    const abc = 'QWERTYUIOPASDFGHJKLZXCVBNM123456'; const [c, g] = canvas(512, 256); g.fillStyle = '#231f18'; g.font = '700 38px Archivo, Arial'; [...abc].forEach((ch, i) => g.fillText(ch, (i % 8) * 64 + 13, Math.floor(i / 8) * 64 + 42));
-    const m = new THREE.MeshStandardMaterial({ map: tex(c), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
-    m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aOff;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = uv * vec2(.125, .25) + aOff;'); };
-    const pg = new THREE.PlaneGeometry(0.115, 0.115).translate(0, 0.008, 0.049); const word = 'HIMALKABOOM'; const off = new Float32Array(items.length * 2); items.forEach((_, i) => { const n = Math.max(0, abc.indexOf(word[i % word.length])); off[i * 2] = (n % 8) / 8; off[i * 2 + 1] = 0.75 - Math.floor(n / 8) / 4; }); pg.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 2));
-    letters = new THREE.InstancedMesh(pg, m, items.length); letters.instanceMatrix = meshes[0].instanceMatrix; letters.frustumCulled = false; letters.visible = false; scene.add(letters); meshes.push(letters);
-  }
-}
-world.settle();
-
-performance.mark('t_small');
+performance.mark('t_heroes'); step(0.7);
+const rand = rng(1234); const sets = []; const BALLS = []; const tall = innerWidth < innerHeight;
 // ---------- cables ----------
 const ropes = [];
 const curvePts = (pts, n) => new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : v3(...p)))).getSpacedPoints(n - 1);
@@ -230,16 +181,15 @@ cab({ strands: [0xa89b86], r: 0.05, n: 24, start: [[-2.4, 1.89, -0.2], [-2.6, 1.
 // ---------- atmosphere ----------
 const flow = new Flow(renderer); const smoke = new Smoke(light ? 34 : strong ? 90 : 64, C, flow); const sparks = new Sparks(light ? 460 : 1500, C); sparks.mesh.renderOrder = 4; scene.add(sparks.mesh);
 const dust = makeDust(light ? 260 : 900, flow); dust.renderOrder = 6; scene.add(dust);
-const post = new Post(renderer, light ? { samples: 2, taps: 20, smoke: 0.34, plain: true } : strong ? { samples: 4, taps: 56, smoke: 0.5 } : { samples: 2, taps: 26, smoke: 0.36, plain: true });
 world.onHit = (a, b, p, v) => { const small = a.size < b.size ? a : b; const big = small === a ? b : a; snd.hit(small.sound, clamp(v / 5, 0.08, 1), small.size); if (v > 1.4) snd.hit(big.sound, clamp(v / 8, 0.05, 0.8), big.size); const m = ['metal', 'heavy', 'tiny']; if (v > 1.6 && m.includes(a.sound) && m.includes(b.sound)) sparks.emit(p, v * 0.55); };
 
 // ---------- hands-on stops ----------
 const fx = (p, k) => sparks.emit(p, k); const capEl = (id) => ({ root: $('cap-' + id), state: $('state-' + id), bars: [] });
-const lapS = new LaptopScene(lapB.obj, lapP, capEl('laptop')); const postS = new PostScene(postB.obj, fx, capEl('photo'), light); const phoneS = new PhoneScene(phoneB.obj, capEl('phone'), light); const yardS = new YardScene(yardB.obj, yardP, fx, capEl('yard'), light); const doorS = new DoorScene(doorB.obj, doorP, capEl('door'), figure, light);
-const MEM = [[I.laptop, lapS, 'laptop'], [I.photo, postS, 'photo'], [I.phone, phoneS, 'phone'], [I.yard, yardS, 'yard'], [I.door, doorS, 'door']];
+let lapS; let postS; let phoneS; let yardS; let doorS; let yardB; let doorB; const MEM = []; // filled in after the first picture, see build()
+let ready = false; let all = false; // ready: the blast can go off · all: every scene is there
 
 // ---------- sizing ----------
-let W = 0; let H = 0; let dpr = 1; const LEVELS = strong ? [1, 0.84, 0.7, 0.6] : [1, 0.77, 0.65, 0.54, 0.46]; const LOW = LEVELS.length - 1; let level = 0; let lifted = false;
+let W = 0; let H = 0; let dpr = 1; const LEVELS = strong ? [1, 0.84, 0.7, 0.6] : [1, 0.77, 0.65, 0.54, 0.46]; const LOW = LEVELS.length - 1; let level = strong ? 0 : 1;
 // the canvas keeps its size; only the picture drawn into it gets coarser, from buffers that already exist
 function setLevel(i) { level = i; const t = post.use(i); sparks.u.uRes.value.set(t.w, t.h); dust.material.uniforms.uH.value = t.h; }
 function resize() { W = canvasEl.clientWidth; H = canvasEl.clientHeight; dpr = Math.min(devicePixelRatio || 1, light ? 1.5 : 1.75); const cap = Math.sqrt((light ? 0.8e6 : strong ? 3.2e6 : 1.7e6) / (W * H * dpr * dpr)); if (cap < 1) dpr *= cap; renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); post.size(renderer.domElement.width, renderer.domElement.height, LEVELS); setLevel(level); }
@@ -251,9 +201,9 @@ const camFrom = { p: v3(0, 0, 0), l: v3(0, 0, 0) }; const cur = { p: v3(0, 0, 0)
 const copyShot = (a, b) => { a.p.copy(b.p); a.l.copy(b.l); NUM.forEach((n) => { a[n] = b[n]; }); };
 const mainEl = document.querySelector('main'); const screenH = () => (mainEl.offsetHeight - innerHeight) / SCREENS; // how far to scroll for one step of KEYS
 const prog = () => scrollY / (screenH() || 1); // in screens
-const goal = (y) => { const a = clamp(boomP + 0.07, 0.36, 0.7); if (y <= a) return 0; for (let i = 1; i < KEYS.length; i++) { const [y1, t1] = KEYS[i]; if (y <= y1) { const y0 = i === 1 ? a : KEYS[i - 1][0]; const t0 = KEYS[i - 1][1]; return t0 + ((y - y0) / (y1 - y0)) * (t1 - t0); } } return I.end; };
+const goal = (y) => (all ? route(y) : Math.min(route(y), I.phone)); // the camera waits for scenes that are still being made
+const route = (y) => { const a = clamp(boomP + 0.07, 0.36, 0.7); if (y <= a) return 0; for (let i = 1; i < KEYS.length; i++) { const [y1, t1] = KEYS[i]; if (y <= y1) { const y0 = i === 1 ? a : KEYS[i - 1][0]; const t0 = KEYS[i - 1][1]; return t0 + ((y - y0) / (y1 - y0)) * (t1 - t0); } } return I.end; };
 const veil = (fn) => { $('veil').classList.add('on'); setTimeout(() => { fn(); setTimeout(() => $('veil').classList.remove('on'), 60); }, 360); };
-let camWas = 0; let rush = 0; // how fast the camera is moving along the path, for the speed lines
 let glide = 0; const stopGlide = () => { if (glide) cancelAnimationFrame(glide); glide = 0; };
 /** goes on to a place in the page by itself; any touch, wheel or key hands the page back */
 function flyTo(screens, ms = 2600) { const to = screens * screenH(); if (reduce) { scrollTo({ top: to, behavior: 'instant' }); return; } stopGlide(); const from = scrollY; const t0 = performance.now(); const step = (t) => { const k = clamp((t - t0) / ms); scrollTo({ top: mix(from, to, k * k * (3 - 2 * k)), behavior: 'instant' }); glide = k < 1 ? requestAnimationFrame(step) : 0; }; glide = requestAnimationFrame(step); }
@@ -273,15 +223,14 @@ const settle = () => { s = 1; camU = 0; for (const b of world.bodies) { b.pos.co
 function land() { const p = prog(); yS = p; camT = goal(p); jumpT = 0; $('veil').classList.remove('on'); }
 function reset() { state = 'idle'; s = 0; yS = jumpT = 0; $('veil').classList.remove('on'); camT = 0; near = {}; R.kWhole.visible = true; R.kBlown.visible = false; R.screen.uniforms.uCr.value = R.screen.uniforms.uNew.value = 0; R.crt.position.y = 1.92; camInit = false; MEM.forEach(([, m]) => m.leave()); ringT = 0; $('state-play').textContent = ''; introK = 0; ropes.forEach((c) => { c.done = false; c.mesh.visible = true; if (c.end) c.end.visible = true; }); heroes.forEach((h) => h.obj.scale.setScalar(1)); R.whole.visible = true; R.blown.visible = false; R.screen.uniforms.uOn.value = 1; hideBefore(); sdPos.copy(sdRest.p); sdGoal.copy(sdRest.p); camU = 0; for (const b of world.bodies) { b.awake = false; b.vel.set(0, 0, 0); b.ang.set(0, 0, 0); } }
 function hideBefore() { for (const b of heroes) b.obj.visible = !b.hiddenBefore && !b.range; for (const q of sets) q.meshes.forEach((m) => { m.visible = false; }); }
-hideBefore();
 
 /** through the airport door: the next world opens where the doorway is on the screen */
 let gone = false;
-function depart() { if (gone || state !== 'frozen') return; gone = true; snd.start(); if (camT < I.door - 0.4) land(); doorS.hold = true; if (!doorS.used) doorS.act(); _a.copy(AP).project(camera); const at = [clamp(_a.x / 2 + 0.5, 0.1, 0.9), clamp(_a.y / 2 + 0.5, 0.1, 0.9)]; setTimeout(() => go('via', { at }), reduce ? 0 : 650); }
+function depart() { if (gone || state !== 'frozen' || !doorS) return; gone = true; snd.start(); if (camT < I.door - 0.4) land(); doorS.hold = true; if (!doorS.used) doorS.act(); _a.copy(AP).project(camera); const at = [clamp(_a.x / 2 + 0.5, 0.1, 0.9), clamp(_a.y / 2 + 0.5, 0.1, 0.9)]; setTimeout(() => go('via', { at }), reduce ? 0 : 650); }
 
 // ---------- the landline and the balls ----------
 let ringT = 0; let tune = 0;
-function ring() { snd.start(); ringT = snd.ringtone(tune); tune = (tune + 1) % 4; $('live').textContent = `Ringtone ${tune || 4} of 4.`; }
+function ring() { snd.start(); ringT = snd.ringtone(tune); tune = (tune + 1) % 4; $('live').textContent = `Ringtone ${tune || 4} of 4. Our first landline, and this was my job.`; }
 let nextBall = 0;
 /** hits a ball away from the visitor. The volleyball goes anywhere but there. */
 function hitBall(b, at) {
@@ -314,7 +263,7 @@ function press(pad, touch) {
   if (overDriver(pad)) { sdHeld = true; } else if (state === 'frozen') {
     const h = pick(pad); if (!h) return false; const r = ray.ray; camera.getWorldDirection(fwd); hitP.copy(r.origin).addScaledVector(r.direction, h.t); grabDist = _a.copy(hitP).sub(camera.position).dot(fwd);
     if (h.body) { world.startGrab(h.body, hitP); snd.hit(h.body.sound, 0.35, h.body.size); } else { ropeGrab = h.rope; h.rope.grab = h.i; h.rope.target.copy(h.rope.p[h.i]); snd.hit('cable', 0.6); }
-    $('how-freeze').textContent = 'Everything here is loose. Keep scrolling to fly through.';
+    $('how-freeze').textContent = 'Go on, throw it. Then keep scrolling to fly through.';
   } else return false;
   canvasEl.classList.add('grabbing'); return true;
 }
@@ -334,7 +283,7 @@ canvasEl.addEventListener('touchmove', (e) => { if (!tc) return; const t = e.tou
 const touchEnd = () => { if (tc && tc.mode === 'grab') release(); else if (tc && !tc.mode) { const tg = target(0.12); if (tg && tg.tap) tg.tap(); } tc = null; ptr.over = false; }; canvasEl.addEventListener('touchend', touchEnd); canvasEl.addEventListener('touchcancel', touchEnd);
 
 $('poke').addEventListener('click', poke); $('leave').addEventListener('click', depart); $('goon').addEventListener('click', () => flyTo(2.45));
-for (const [, m, id] of MEM) $('do-' + id).addEventListener('click', () => { snd.start(); m.act(); }); $('ring').addEventListener('click', ring); $('hit').addEventListener('click', () => hitBall(BALLS[nextBall]));
+for (const id of ['laptop', 'photo', 'phone', 'yard', 'door']) $('do-' + id).addEventListener('click', () => { snd.start(); const m = MEM.find((q) => q[2] === id); if (m) m[1].act(); }); $('ring').addEventListener('click', ring); $('hit').addEventListener('click', () => hitBall(BALLS[nextBall]));
 $('mute').addEventListener('click', () => { const m = $('mute').getAttribute('aria-pressed') !== 'true'; $('mute').setAttribute('aria-pressed', String(m)); $('mute').textContent = m ? 'Sound off' : 'Sound on'; snd.start(); snd.setMuted(m); });
 if (matchMedia('(pointer: coarse)').matches) $('how-freeze').textContent = 'Everything here is loose. Drag a part sideways to throw it. Swipe up to fly on.';
 
@@ -344,7 +293,8 @@ const _e = new THREE.Euler(); const _s = v3(1, 1, 1);
 function pose(b, k) { const q = clamp((k - b.delay * (1 - k)) / 1); b.pos.lerpVectors(b.start, b.home, q); b.q.slerpQuaternions(b.startQ, b.homeQ, smooth(q)); if (q < 1) b.q.multiply(_q.setFromEuler(_e.set(b.spin.x * q * 6.2832, b.spin.y * q * 6.2832, b.spin.z * q * 6.2832))); }
 let shown = ''; const show = (id) => { if (shown === id) return; shown = id; for (const c of ['intro', 'freeze', 'laptop', 'photo', 'phone', 'yard', 'door']) $('cap-' + c).classList.toggle('on', c === id); };
 /** the page was scrolled far ahead before the blast had its moment */
-function leap(mid) { if (mid) { state = 'boom'; } else { snd.start(); state = 'hold'; } jumpT = 0.001; $('veil').classList.add('on'); setTimeout(() => { if (mid ? state === 'boom' : state === 'hold') { if (mid) { state = 'frozen'; settle(); land(); } else boom(true); } }, 340); }
+function leap(mid) { if (mid) { state = 'boom'; } else { snd.start(); state = 'hold'; } jumpT = 0.001; $('veil').classList.add('on'); setTimeout(() => when(() => ready, () => { if (mid ? state === 'boom' : state === 'hold') { if (mid) { state = 'frozen'; settle(); land(); } else boom(true); } }), 340); }
+const when = (ok, fn) => { if (ok()) fn(); else setTimeout(when, 60, ok, fn); };
 // ---------- the chapters: where you are, and a way to jump ----------
 const CHAP = [[-1, 0], [I.laptop - 1, 2.15], [I.photo - 0.5, 3.95], [I.phone - 0.5, 5.75], [I.yard - 0.5, 7.55], [I.door - 0.5, 9.35]]; // from this stop on · where a click lands, in screens
 const rail = $('rail'); const railB = [...rail.querySelectorAll('li button')]; let chapN = -1; const railOpen = (v) => { rail.classList.toggle('open', v); $('chap').setAttribute('aria-expanded', String(v)); };
@@ -352,13 +302,16 @@ railB.forEach((b, i) => b.addEventListener('click', () => { stopGlide(); snd.sta
 addEventListener('keydown', (e) => { if (e.key === 'Escape') railOpen(false); }); addEventListener('scroll', () => { if (rail.classList.contains('open')) railOpen(false); }, { passive: true });
 function chapter() { let n = 0; if (state === 'frozen') for (let i = 0; i < CHAP.length; i++) if (camT >= CHAP[i][0]) n = i; if (n !== chapN) { chapN = n; railB.forEach((b, i) => { if (i === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); b.classList.toggle('past', i < n); }); $('chap').firstElementChild.textContent = railB[n].textContent; } const a = CHAP[n][0]; const b = n + 1 < CHAP.length ? CHAP[n + 1][0] : I.end; const f = Math.round(clamp((n + clamp((camT - Math.max(0, a)) / (b - Math.max(0, a)))) / (CHAP.length - 1)) * 500) / 500; if (rail.f !== f) { rail.f = f; rail.style.setProperty('--f', f); } }
 // the light each chapter has: colour grade (tint, amount), key colour and strength, room light, embers
-const LOOK = { base: [1, 1, 1, 0, 0xffd9b8, 1, 1, 1, 0, 0, 0], [I.laptop]: [0.8, 0.97, 1.3, 0.6, 0xc4d8ff, 1.3, 1.25, 0.25, 0.015, 0.045, 0.1], [I.photo]: [1.3, 0.88, 0.88, 0.45, 0xffb79a, 1.25, 1.05, 0.5, 0.2, 0.07, 0.065], [I.phone]: [0.6, 0.82, 1.56, 0.6, 0x93adff, 0.85, 0.85, 0.1, 0.004, 0.015, 0.065], [I.yard]: [1.13, 1.02, 0.8, 0.8, 0xfff0cc, 1.7, 1.5, 0.05, 0.5, 0.4, 0.25], [I.door]: [0.68, 0.98, 1.4, 0.88, 0xd3e6ff, 1.35, 1.0, 0, 0.09, 0.16, 0.24], [I.end]: [0.68, 0.98, 1.4, 0.88, 0xd3e6ff, 1.35, 1.0, 0, 0.09, 0.16, 0.24],  };
+const LOOK = { base: [1, 1, 1, 0, 0xffd9b8, 1, 1, 1, 0, 0, 0], [I.laptop]: [0.8, 0.97, 1.3, 0.6, 0xc4d8ff, 1.3, 1.25, 0.25, 0.015, 0.045, 0.1], [I.photo]: [1.3, 0.88, 0.88, 0.45, 0xffb79a, 1.25, 1.05, 0.5, 0.2, 0.07, 0.065], [I.phone]: [0.82, 0.93, 1.28, 0.5, 0xc2d0ff, 1.6, 1.5, 0.3, 0.02, 0.035, 0.075], [I.yard]: [1.13, 1.02, 0.8, 0.8, 0xfff0cc, 1.7, 1.5, 0.05, 0.5, 0.4, 0.25], [I.door]: [0.68, 0.98, 1.4, 0.88, 0xd3e6ff, 1.35, 1.0, 0, 0.09, 0.16, 0.24], [I.end]: [0.68, 0.98, 1.4, 0.88, 0xd3e6ff, 1.35, 1.0, 0, 0.09, 0.16, 0.24],  };
 const looks = PATH.map((_, i) => { const a = LOOK[i] || LOOK.base; const c = new THREE.Color(a[4]); return [a[0], a[1], a[2], a[3], c.r, c.g, c.b, a[5], a[6], a[7], a[8], a[9], a[10]]; }); const look = looks[0].slice(); const mixLook = (A, B, k) => { for (let i = 0; i < 13; i++) look[i] = mix(A[i], B[i], k); };
 // the one small light, per stop
 const LAMP = {
   [I.laptop]: { p: hw(-0.5, 1.0, 1.2), d: 3.2, c: [0.72, 0.86, 1], i: () => 1.5 + lapS.press * 2 }, [I.photo]: { p: mw(-0.1, 0.55, 1.2), d: 3, c: [1, 0.66, 0.36], i: () => 1.6 }, [I.phone]: { p: fw(0, 0.6, 1.5), d: 4, c: [1, 0.66, 0.36], i: () => 2.6 },
   [I.yard]: { p: yw(-0.2, -0.25, 1.1), d: 3.4, c: [1, 0.66, 0.36], i: () => 0.9 + 2.2 * yardS.run }, [I.door]: { p: aw(0.15, 0.35, -0.25), d: 5, c: [0.5, 0.74, 1], i: () => 0.6 + 7 * doorS.open } };
-let reducedStop = -1; const _c = v3(0, 0, 0); const pv = v3(0, 0, 0); let acc = 0; let frameNo = 0;
+const pinA = $('pin-driver'); const pinB = $('pin-psu');
+/** keeps a label on its place in the picture */
+function pin(el, p, on) { if (el.shown !== on) { el.shown = on; el.classList.toggle('on', on); } if (!on) return; p.project(camera); el.style.transform = `translate(${((p.x / 2 + 0.5) * W).toFixed(1)}px, ${((0.5 - p.y / 2) * H).toFixed(1)}px)`; }
+let reducedStop = -1; const _c = v3(0, 0, 0); const pv = v3(0, 0, 0); let acc = 0; let frameNo = 0; let shadowDue = false;
 const AUTO = { [I.laptop]: 2.5, [I.photo]: 4.3, [I.phone]: 6.15, [I.yard]: 7.95, [I.door]: 9.75 };
 /** things that happen by themselves when the visitor only scrolls */
 function stops(p, dt) {
@@ -373,7 +326,7 @@ function update(dt) {
   if (state === 'idle') {
     introK += ((sdHeld ? 0.75 : clamp(p / 0.3)) - introK) * (1 - Math.exp(-dt * 3.2)); setShot(shot, INTRO, PUSH, smooth(introK)); if (p > 1.6 && !reduce) { leap(); } else if (p > 0.33) { if (reduce) { state = 'poke'; stT = 0.3; } else poke(); }
   } else if (state === 'poke') {
-    introK += (1 - introK) * (1 - Math.exp(-dt * 5)); setShot(shot, INTRO, PUSH, smooth(introK)); if (stT > 0.95) { if (reduce) { state = 'hold'; veil(boom); } else boom(); }
+    introK += (1 - introK) * (1 - Math.exp(-dt * 5)); setShot(shot, INTRO, PUSH, smooth(introK)); if (stT > 0.95 && ready) { if (reduce) { state = 'hold'; veil(boom); } else boom(); }
   } else if (state === 'boom') {
     s = reduce ? 1 : flight(stT); const k = 1 - Math.pow(1 - clamp(stT / 1.5), 4); setShot(shot, camFrom, PATH[0], k); if (stT > 3.35) { state = 'frozen'; settle(); } else if (stT > 0.9 && p > 2.6 && !jumpT) leap(true);
   } else if (state === 'frozen') {
@@ -397,10 +350,10 @@ function update(dt) {
     R.fanBlades.rotation.z += dt * 0.0;
   }
 
-  for (const b of heroes) if (b.range) { b.off = !(state === 'frozen' && camT > b.range[0] && camT < b.range[1]); b.obj.visible = !b.off; }
-  { const pals = state === 'frozen' && Math.abs(camT - I.phone) < 0.92; if (phoneS.palsOn !== pals) { phoneS.palsOn = pals; for (const q of phoneS.pals) q.g.visible = pals; phoneS.waves.visible = pals; } }
+  for (const b of heroes) if (b.range) { b.off = !(all && state === 'frozen' && camT > b.range[0] && camT < b.range[1]); b.obj.visible = !b.off; }
+  { const pals = state === 'frozen' && Math.abs(camT - I.phone) < 0.92; if (phoneS && phoneS.palsOn !== pals) { phoneS.palsOn = pals; for (const q of phoneS.pals) q.g.visible = pals; phoneS.waves.visible = pals; } }
   if (state === 'frozen') { const r = aim(); const by = (i, d) => Math.abs(camT - i) < d;
-    if (by(I.laptop, 1.4)) lapS.update(dt, at(I.laptop), r, now); if (by(I.photo, 1.4)) postS.update(dt, at(I.photo), r, now); if (by(I.phone, 1.4)) phoneS.update(dt, at(I.phone), r, now); if (!yardB.off) yardS.update(dt, at(I.yard), now); if (!doorB.off) doorS.update(dt, at(I.door), now); }
+    if (by(I.laptop, 1.4)) lapS.update(dt, at(I.laptop), r, now); if (by(I.photo, 1.4)) postS.update(dt, at(I.photo), r, now); if (by(I.phone, 1.4)) phoneS.update(dt, at(I.phone), r, now); if (yardB && !yardB.off) yardS.update(dt, at(I.yard), now); if (doorB && !doorB.off) doorS.update(dt, at(I.door), now); }
   { ringT = Math.max(0, ringT - dt); llP.led.color.setRGB(ringT > 0 && Math.sin(now * 26) > 0 ? 5 : 0.03, ringT > 0 && Math.sin(now * 26) > 0 ? 0.7 : 0.008, 0.004); llP.hand.position.y = 0.66 + (ringT > 0 && !reduce ? Math.abs(Math.sin(now * 34)) * 0.014 : 0); }
 
   // debris
@@ -432,7 +385,7 @@ function update(dt) {
   { const off = isOut() && !(state === 'boom' && stT < 0.35) ? 1 : 0; const l0 = leverT; leverT += (off - leverT) * (1 - Math.exp(-dt * 16)); if (l0 < 0.5 && leverT >= 0.5) snd.click(); R.lever.rotation.x = leverT * 2.5; }
   rattle *= Math.exp(-dt * 3.2); if (!reduce) { R.crt.position.y = 1.92 + Math.abs(Math.sin(now * 27)) * rattle * 0.09; R.crt.rotation.z = Math.sin(now * 31) * rattle * 0.02; R.kb.position.y = Math.abs(Math.sin(now * 33 + 1)) * rattle * 0.14; R.kb.rotation.x = Math.sin(now * 29) * rattle * 0.03; }
   smoke.u.uA.value = clamp(o * 2.5); smoke.u.uHeat.value = mix(0.8, 0.34, isOut() ? clamp(camU * 2.6) : 0) + 0.05 * Math.sin(now * 0.7) + flash * 2 + (1 - o) * 1.5; smoke.u.uHeat.value *= mix(0.06, 1, look[9]); smoke.u.uAmb.value = 0.2; if (o > 0) smoke.update(s, now);
-  sparks.mesh.material.depthWrite = post.mFinal.uniforms.an.value < 0.03; /* no pen lines around sparks */ if (state !== 'poke') sparks.u.uI.value = isOut() ? (1 - 0.92 * post.mFinal.uniforms.an.value) * (1 - 0.4 * (near[I.phone] || 0)) : 0; sparks.update(dt, s, state !== 'frozen', aim(), state === 'frozen' && ptr.over ? ptr.speed * 2.4 : 0); dust.material.uniforms.uT.value = now;
+  if (state !== 'poke') sparks.u.uI.value = isOut() ? 1 - 0.45 * Math.max(near[I.laptop], near[I.photo], near[I.phone], near[I.yard], near[I.door]) : 0; sparks.update(dt, s, state !== 'frozen', aim(), state === 'frozen' && ptr.over ? ptr.speed * 2.4 : 0); dust.material.uniforms.uT.value = now;
 
   // camera
   if (!camInit) { copyShot(cur, shot); camInit = true; } copyShot(cur, shot);
@@ -442,9 +395,9 @@ function update(dt) {
   const ed = clamp(W * 0.034, 18, 52); const textR = ed + (H <= 520 ? Math.min(400, W * 0.48) : Math.min(430, W - 2 * ed)) + 22; const side = W > 720 ? 58 : 14; const room = Math.max(60, (W - side - textR) / 2); if (cur.w && narrow < 1) { const need = (cur.w * H) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cur.p.distanceTo(cur.l) * room); pull = Math.max(pull, mix(clamp(need, 1, 2.4), 1, narrow)); }
   camera.fov = fov; camera.aspect = asp; camera.near = 0.05; camera.position.copy(cur.l).addScaledVector(_a.copy(cur.p).sub(cur.l), pull); if (camera.position.z > 15) camera.position.z = 15;
   if (!reduce) { const px = ptr.over && !ptr.touch ? ndc.x : 0; const py = ptr.over && !ptr.touch ? ndc.y : 0; pv.x += (px - pv.x) * Math.min(1, dt * 2.2); pv.y += (py - pv.y) * Math.min(1, dt * 2.2); const amp = mix(0.24, 0.1, nk); _b.set(pv.x * amp + Math.sin(now * 0.23) * 0.05, pv.y * amp * 0.6 + Math.sin(now * 0.31) * 0.035, 0); camera.lookAt(cur.l); camera.position.add(_b.applyQuaternion(camera.quaternion)); camera.position.add(_b.set(Math.sin(now * 71), Math.sin(now * 83 + 1), Math.sin(now * 59 + 2)).multiplyScalar(shake * 0.16)); }
-  { let m = 0; for (const i of HANDS) m = Math.max(m, near[i] || 0); const u = post.mFinal.uniforms; const goTo = state === 'frozen' && camT > 1.6 ? 1 - smooth((0.66 - Math.abs(camT - I.phone)) / 0.3) : 0; /* Dad's phone is filmed, its neighbours are drawn */ if (Math.abs(camT - camWas) > 0.5) u.an.value = goTo; /* a cut, behind the veil */ u.an.value += (goTo - u.an.value) * (1 - Math.exp(-dt * (camT > I.photo ? 4.5 : 3))); if (goTo === 0 && u.an.value < 0.004) u.an.value = 0; const v = Math.abs(camT - camWas) / Math.max(dt, 1e-3); camWas = camT; rush += ((reduce || state !== 'frozen' ? 0 : clamp((v - 0.35) / 1.1)) - rush) * (1 - Math.exp(-dt * 6)); u.sl.value = rush * u.an.value; if (goTo === 1 && u.an.value > 0.985) { u.an.value = 1; if (level > 1 && !lifted) { lifted = true; setLevel(level - 1); } /* no lens blur to pay for any more */ } else if (lifted && goTo < 1) { lifted = false; if (level < LOW) setLevel(level + 1); } /* the blur is back */ drawnK.value = u.an.value; }
   camera.lookAt(cur.l); if (shake > 0.01) camera.rotateZ(Math.sin(now * 47) * shake * 0.03); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const sx = (cur.sx / 0.17) * ((textR + W - side) / 2 / W - 0.5) * (1 - narrow); const sy = mix(cur.sy, -0.17 - nk * 0.05, narrow); camera.projectionMatrix.elements[8] += sx * 2; camera.projectionMatrix.elements[9] += sy * 2; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  pin(pinA, _a.copy(sdPos).addScaledVector(sdDir, 1.7), state === 'idle' && !sdHeld && introK < 0.25); pin(pinB, _a.copy(R.psuPos), state === 'idle' && (sdHeld || introK < 0.25));
   // shadows stay sharp by following the focus point
   // on lighter setups one shadow-casting light plays the sun first, then becomes the key light behind the flash
   const swap = !strong && o < 0.02; const rad = swap ? 8 : mix(5.5, subW, nk); const kc = key.shadow.camera; if (Math.abs(kc.right - rad) > 0.05) { kc.left = kc.bottom = -rad; kc.right = kc.top = rad; kc.updateProjectionMatrix(); }
@@ -452,7 +405,7 @@ function update(dt) {
   if (swap) { _a.copy(key.position); key.position.copy(sun.position); sun.position.copy(_a); _a.copy(kt); kt.copy(st); st.copy(_a); key.color.set(0xff8a3c); sun.color.set(0xffd9b8); const i = key.intensity; key.intensity = sun.intensity; sun.intensity = i; }
   key.target.updateMatrixWorld(); sun.target.updateMatrixWorld();
   // shadow maps take turns; the frozen scene barely moves
-  frameNo++; sun.shadow.autoUpdate = key.shadow.autoUpdate = false; sun.shadow.needsUpdate = strong; key.shadow.needsUpdate = strong || frameNo < 4 || state === 'boom' || frameNo % (state === 'frozen' && !world.bodies.some((b) => b.awake) ? 5 : 2) === 1;
+  frameNo++; if (shadowDue) { shadowDue = false; frameNo = 1; } sun.shadow.autoUpdate = key.shadow.autoUpdate = false; sun.shadow.needsUpdate = strong; key.shadow.needsUpdate = strong || frameNo < 4 || state === 'boom' || frameNo % (state === 'frozen' && !world.bodies.some((b) => b.awake) ? 5 : 2) === 1;
   if (ptr.over && isOut()) { const r = aim(); _a.copy(r.origin).addScaledVector(r.direction, clamp(cur.f * pull * 0.8, 1.2, 6)); torch.position.lerp(_a, Math.min(1, dt * 10)); torch.intensity += (mix(1.5, 0.5, nk) - torch.intensity) * dt * 4; } else torch.intensity *= Math.exp(-dt * 3);
   const df = post.mDof.uniforms; df.focus.value = cur.f * pull; df.aper.value = cur.a * mix(1.4, 3.2, clamp(cur.f / 9)) ; const fu = post.mFinal.uniforms; fu.uT.value = now % 10; fu.fr.value = cold;  fu.flash.value = reduce ? 0 : flash * 1.1; wave.t += dt; { const w = fu.sh.value; w.w = reduce ? 0 : wave.k * Math.exp(-wave.t * 2.4); if (w.w > 0.02) { _a.copy(wave.p).project(camera); w.set(_a.x / 2 + 0.5, _a.y / 2 + 0.5, wave.t * 1.5, w.w); } else w.w = 0; } fu.expo.value = mix(1.5, 1.12, o); fu.ca.value = 0.01 + shake * 0.05; fu.bloom.value = 0.085 + flash * 0.1;
   hoverT -= dt; if (hoverT < 0 && !holding()) { hoverT = 0.08; canvasEl.classList.toggle('can-grab', ptr.over && !ptr.touch && (overDriver() || !!target(0) || (state === 'frozen' && !!pick(0.05)))); }
@@ -463,31 +416,119 @@ function frame(t) {
   requestAnimationFrame(frame); if (document.hidden || paused) { prev = t; return; } const raw = (t - prev) / 1000; if (raw < 0.0145) return; prev = t; // never faster than about 60 a second
   { let d = clamp(raw, 0.001, 0.4); while (d > 0) { const h = Math.min(d, 0.1); update(h); d = d - h < 0.004 ? 0 : d - h; } } post.render(scene, camera, smoke); stats.ms = mix(stats.ms, raw * 1000, 0.05);
   // drop resolution rather than frames
-  if (++frames > 90 && raw < 0.2) { slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 70 && level < LOW && state !== 'boom' && state !== 'poke') { setLevel(level + 1); slow = 0; quick = 0; }
+  if (all && ++frames > 90 && raw < 0.2) { slow = raw > 0.024 ? slow + 1 : Math.max(0, slow - 0.6); if (slow > 70 && level < LOW && state !== 'boom' && state !== 'poke') { setLevel(level + 1); slow = 0; quick = 0; }
     // and climb back after a passing hiccup, a limited number of times
     quick = raw < 0.0185 ? quick + 1 : Math.max(0, quick - 4); if (quick > 400 && level > 0 && climbs < 4 && state === 'frozen') { setLevel(level - 1); quick = 0; climbs++; } }
 }
-if (params.has('debug')) window.__x = { screenH, THREE, scene, camera, world, ropes, post, sparks, smoke, renderer, stats, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get camT() { return camT; }, R, get scale() { return LEVELS[level]; }, setLevel, I, lapS, postS, phoneS, yardS, doorS, KEYS, SCREENS, land, BALLS, heroes, hitBall, strong, depart, sets };
-performance.mark('t_setup');
-history.scrollRestoration = 'manual'; scrollTo(0, 0);
-try { // compile everything up front so the blast itself never stutters
-  scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) cel(m); });
-  const hid = []; scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); renderer.setRenderTarget(post.main); const jobs = [renderer.compileAsync(scene, camera), renderer.compileAsync(smoke.scene, camera), renderer.compileAsync(flow.scene, flow.cam), post.warm()]; renderer.setRenderTarget(null); // the driver builds these side by side
-  hid.forEach((o) => { o.visible = false; }); snd.prepare(); await Promise.all(jobs); performance.mark('t_shaders');
-  // rehearse the frozen moment once with everything switched on: uploads and first draws happen behind the loading screen
-  update(0.016); state = 'frozen'; s = 1; for (const b of world.bodies) { b.pos.copy(b.home); b.q.copy(b.homeQ); b.sync(); b.awake = false; } update(0.016);
-  const back = []; scene.traverse((o) => { if (o.isLight) return; back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); smoke.u.uA.value = 1; sparks.u.uI.value = 1; key.shadow.needsUpdate = sun.shadow.needsUpdate = true; post.render(scene, camera, smoke); for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f; }
-  R.blown.visible = true; for (const h of heroes) h.obj.visible = !h.range; for (const q of sets) q.meshes.forEach((m) => { m.visible = true; }); smoke.u.uA.value = 1;
-  const gl = renderer.getContext(); const px = new Uint8Array(4); const sync = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; const time = () => { const t = performance.now(); key.shadow.needsUpdate = true; post.render(scene, camera, smoke); sync(); return performance.now() - t; };
-  for (let i = LEVELS.length - 1; i >= 0; i--) { setLevel(i); time(); } const ms = [time(), time(), time()].sort((x, y) => x - y)[1]; if (ms > 16) { const want = Math.sqrt(20 / ms); let i = 0; while (i < LOW && LEVELS[i] > want + 0.04) i++; setLevel(i); time(); } stats.probe = ms; // pick the resolution now, not in the middle of the blast
-  boomP = 0; reducedStop = -1; reset(); shown = 'x'; stT = 0; update(0.001);
-} catch (e) { console.error(e); }
-// paint every caption once, all but invisible, so the browser does not do it in the middle of a camera move
-const soon = (ms) => new Promise((r) => setTimeout(r, ms)); document.body.classList.add('warm'); await Promise.race([document.fonts.ready, soon(600)]); for (let i = 0; i < 3; i++) await Promise.race([new Promise(requestAnimationFrame), soon(120)]); document.body.classList.remove('warm');
+if (params.has('debug')) window.__x = { screenH, THREE, scene, camera, world, ropes, post, sparks, smoke, renderer, stats, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get camT() { return camT; }, R, get scale() { return LEVELS[level]; }, setLevel, I, get doorS() { return doorS; }, get yardS() { return yardS; }, get phoneS() { return phoneS; }, get ready() { return ready; }, get all() { return all; }, KEYS, SCREENS, land, BALLS, heroes, hitBall, strong, depart, sets };
+performance.mark('t_setup'); step(0.8);
+history.scrollRestoration = 'manual'; scrollTo(0, 0); post.use(level);
+
+// ---------- after the first picture: everything the blast throws out, then the scenes behind it, in small pieces between two frames ----------
+const pathPts = Array.from({ length: 180 }, (_, i) => curveP.getPoint(i / 179)); const early = pathPts.slice(0, 48); const VIEWS = HANDS.map((i) => [PATH[i].p, SUBJ[i][0], SUBJ[i][1]]).map(([a, b, r]) => { const d = b.clone().sub(a); const a2 = a.clone().addScaledVector(d, -0.35); d.multiplyScalar(1.35); const L = d.length(); return { a: a2, d: d.normalize(), L, r }; });
+const near0 = [[YP, 2], [AP, 2]]; // room for the two scenes that come last
+
+function place(near, r, heroSpace) {
+  for (let t = 0; t < 60; t++) {
+    const p = near && rand() < 0.4 ? rand.pick(early).clone().add(v3(rand.range(-1.3, 1.3), rand.range(-1, 1), rand.range(-1.3, 0.4))) : C.clone().add(v3(rand.range(-1, 1), rand.range(-0.62, 0.95), rand.range(-0.45, 1.25)).normalize().multiplyScalar(0.9 + Math.pow(rand(), 0.8) * 7.6));
+    if (p.y < 0.35 || p.y > 8 || p.z < -2.6 || p.z > 12 || Math.abs(p.x) > 7) continue;
+    if (p.z > 6.4 && r > 0.15) continue; if (pathPts.some((q) => q.distanceTo(p) < 0.5 + r)) continue;
+    // keep the view of every hands-on stop open
+    if (VIEWS.some(({ a, d, L, r: R0 }) => { const k = p.clone().sub(a).dot(d); return k > -0.3 && k < L + 0.2 && p.distanceTo(a.clone().addScaledVector(d, k)) < R0; })) continue;
+    if (heroSpace.some((h) => h.p.distanceTo(p) < h.r + r)) continue;
+    return p;
+  }
+  return null;
+}
+let spent = performance.now(); const breathe = async () => { if (performance.now() - spent < 6) return; await Promise.race([new Promise(requestAnimationFrame), new Promise((r) => setTimeout(r, 100))]); await nap(); spent = performance.now(); };
+/** gets something new onto the graphics card without showing it: compiles, then draws it once on a picture of 8 by 8 */
+async function bring(...list) { await Promise.all(list.map((o) => compile(o))); for (const o of list) { await breathe(); upload(o); } }
+function upload(o) {
+  const back = []; for (const c of scene.children) if (!c.isLight && c !== o && c.visible) { back.push([c, true, c.frustumCulled]); c.visible = false; } o.traverse((c) => { if (c.isLight) return; back.push([c, c.visible, c.frustumCulled]); c.visible = true; c.frustumCulled = false; });
+  key.shadow.needsUpdate = true; renderer.setRenderTarget(post.probe); renderer.render(scene, camera); renderer.setRenderTarget(null); shadowDue = true; for (const [c, v, f] of back) { c.visible = v; c.frustumCulled = f; }
+}
+async function build() {
+  const add = async (make, o) => { const b = hero(make(), o); await breathe(); return b; };
+  for (const f of R.blow) { f(); await breathe(); } const first = heroes.length;
+  await add(() => PT.psuShell().build(), { at: [-1.35, 5.75, 2.6], r: [0.45, Math.PI - 0.25, -0.22], spin: [1, 0, 0] });
+  await add(() => PT.psuShell({ bottom: true }).build(), { at: [-0.35, 2.75, 1.35], r: [-0.7, Math.PI + 0.5, 0.35], spin: [0, 1, 0] });
+  await add(() => PT.psuGuts().build(), { at: [-1.35, 3.85, 2.55], r: [-0.42, 0.38, 0.16], spin: [0, 1, 0] });
+  await add(() => PT.fan({ s: 0.76, grill: true, broken: true }).build(), { at: [-5.6, 3.1, 1.3], r: [-0.1, 0.6, 0.2], spin: [1, 0, 1] });
+  await add(() => PT.transformer().build(), { at: [0.35, 4.35, 3.5], r: [0.5, -0.5, 0.4], spin: [1, 1, 0] });
+  await add(() => PT.coil().build(), { at: [-0.95, 4.72, 3.95], r: [0.45, 0.35, 0.2], spin: [1, 2, 0] });
+  await add(() => PT.coil().build(), { at: [3.3, 2.05, 5.1], r: [0.9, 0.2, 0.5], spin: [2, 0, 0] });
+  await add(() => PT.bigCap().build(), { at: [-1.95, 3.45, 4.35], r: [-0.55, 1.05, 0.3], spin: [1, 0, 1] });
+  await add(() => PT.bigCap().build(), { at: [5.3, 1.7, 3.4], r: [0.9, -0.6, 0.2], spin: [0, 2, 0] });
+  await add(() => PT.sink().build(), { at: [-0.1, 5.35, 4.8], r: [0.8, 0.4, 0.5], spin: [1, 0, 0] });
+  await add(() => PT.fuse().build(), { at: [-1.35, 4.05, 5.1], r: [0.3, 0.2, 0.9], spin: [2, 1, 0] });
+  await add(() => PT.sidePanel().build(), { at: [6.4, 3.6, -0.6], r: [0.15, -0.65, 0.35], from: [1.5, 2.6, -1.2], hide: true, spin: [0, 0, 0] });
+  await bring(R.room, ...heroes.slice(first).map((h) => h.obj));
+  // the memories that fly out of the PC
+  const lapP = laptop(); await breathe(); const lapB = await add(() => lapP.build(), { at: HP.toArray(), q: HQ, k: 1.8, spin: [0, 1, 0], still: true }); lapS = new LaptopScene(lapB.obj, lapP, capEl('laptop')); MEM.push([I.laptop, lapS, 'laptop']); await bring(lapB.obj);
+  const postB = hero(letterbox().build(), { at: MP.toArray(), q: MQ, k: 1.8, spin: [0, 1, 0], still: true }); await breathe(); postS = new PostScene(postB.obj, fx, capEl('photo'), light); await bring(postB.obj); MEM.push([I.photo, postS, 'photo']);
+  const phoneB = hero(keypadPhone(true).build(), { at: FP.toArray(), q: FQ, k: 1.8, spin: [1, 0, 0], still: true }); await breathe(); phoneS = new PhoneScene(phoneB.obj, capEl('phone'), light); await bring(phoneB.obj); MEM.push([I.phone, phoneS, 'phone']);
+  const balls = [[tableTennisBall(), [1.35, 2.75, 7.3], [0.1, 0, 0], 'Table tennis: bring your best serve.'], [shuttlecock(), tall ? [0.55, 5.3, 5.4] : [-0.75, 5.35, 5.7], [0.5, 0.3, 2.5], 'Badminton: I still play. There’s a court in the next world.'], [volleyball(), tall ? [-0.85, 4.5, 5.4] : [2.75, 3.2, 6.1], [0.3, 0.5, 0.2], 'Volleyball: I was bad at it. I played anyway.']];
+  for (const [i, [P, at, r, line]] of balls.entries()) { const b = await add(() => P.build(), { at, r, spin: [1, 1, 1] }); b.ball = i; b.line = line; b.k = i === 0 ? 1.5 : 1.1; BALLS.push(b); } await bring(...BALLS.map((b) => b.obj));
+  // nothing big may stand between the camera and what it is looking at
+  for (const h of heroes) { if (h.still || h.range || h.ball !== undefined) continue; for (let t = 0; t < 30; t++) { let moved = false; for (const { a, d, L, r } of VIEWS) { const q = h.home.clone().sub(a); const k = q.dot(d); if (k < -0.6 || k > L + 0.4) continue; const c = a.clone().addScaledVector(d, k); const off = h.home.clone().sub(c); const need = Math.min(r, 0.35 + (r - 0.35) * clamp(k / L)) + h.radius * 0.6; if (off.length() < need) { if (off.length() < 0.05) off.set(1, 0.3, 0); h.home.copy(c).add(off.setLength(need + 0.02)); if (h.home.y < 0.8) h.home.y = 0.8; moved = true; } } if (!moved) break; } }
+  // small debris, instanced
+  const heroSpace = [...heroes.map((h) => ({ p: h.home, r: h.radius * 0.8 })), ...near0.map(([p, r]) => ({ p, r }))];
+  for (const kind of PT.smallKinds()) {
+    const geos = kind.P.geos(); const box3 = new THREE.Box3(); geos.forEach(([, g]) => { g.computeBoundingBox(); box3.union(g.boundingBox); }); const cols0 = boxColliders(box3); const items = [];
+    const count = Math.round(kind.share * (light ? 0.42 : 1));
+    for (let i = 0; i < count; i++) {
+      const sc = rand.range(0.9, 1.45); const cols = cols0.map((c) => ({ l: c.l.clone().multiplyScalar(sc), r: c.r * sc, w: v3(0, 0, 0) })); const b = new Body({ cols, mass: clamp(kind.P.density * 0.32 * sc, 0.06, 1), sound: kind.P.sound, name: kind.P.name });
+      const p = place(kind.near, b.radius, heroSpace); if (!p) continue; b.home.copy(p); b.homeQ.setFromEuler(new THREE.Euler(rand() * 6.28, rand() * 6.28, rand() * 6.28)); b.startQ.copy(b.homeQ); b.start.copy(C).add(v3(rand.range(-0.5, 0.5), rand.range(-0.3, 0.3), rand.range(-0.4, 0.4))); b.spin.set(rand.int(-3, 3), rand.int(-3, 3), rand.int(-2, 2)); b.delay = rand.range(0, 0.12); b.scale = sc; b.size = b.radius; b.hiddenBefore = true; b.pos.copy(b.start); b.q.copy(b.startQ); world.add(b); items.push(b);
+    }
+    const meshes = geos.map(([m, g], i) => { const im = new THREE.InstancedMesh(g, m, items.length); im.frustumCulled = false; im.castShadow = !kind.glass; im.receiveShadow = true; if (kind.glass) im.renderOrder = 3; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.visible = false; scene.add(im); return im; });
+    meshes.slice(1).forEach((m) => { m.instanceMatrix = meshes[0].instanceMatrix; }); sets.push({ items, meshes });
+    if (kind.key) { // printed letters
+      const abc = 'QWERTYUIOPASDFGHJKLZXCVBNM123456'; const [c, g] = canvas(512, 256); g.fillStyle = '#231f18'; g.font = '700 38px Archivo, Arial'; [...abc].forEach((ch, i) => g.fillText(ch, (i % 8) * 64 + 13, Math.floor(i / 8) * 64 + 42));
+      const m = new THREE.MeshStandardMaterial({ map: tex(c), transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false });
+      m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aOff;').replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = uv * vec2(.125, .25) + aOff;'); };
+      const pg = new THREE.PlaneGeometry(0.115, 0.115).translate(0, 0.008, 0.049); const word = 'HIMALKABOOM'; const off = new Float32Array(items.length * 2); items.forEach((_, i) => { const n = Math.max(0, abc.indexOf(word[i % word.length])); off[i * 2] = (n % 8) / 8; off[i * 2 + 1] = 0.75 - Math.floor(n / 8) / 4; }); pg.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 2));
+      const letters = new THREE.InstancedMesh(pg, m, items.length); letters.instanceMatrix = meshes[0].instanceMatrix; letters.frustumCulled = false; letters.visible = false; scene.add(letters); meshes.push(letters);
+    }
+    await breathe();
+  }
+  await bring(...sets.flatMap((q) => q.meshes));
+  { const at = sdB.pos.clone(); const q = sdB.q.clone(); world.settle(); for (const b of world.bodies) { b.pos.copy(b.start); b.q.copy(b.startQ); } sdB.pos.copy(at); sdB.q.copy(q); } await breathe();
+  await compile(smoke.scene, smoke.scene); for (let i = 0; i < LEVELS.length; i++) { post.alloc(i); await breathe(); }
+  snd.prepare(); await breathe(); if (state === 'idle') rehearse(); ready = true; performance.mark('t_ready'); await breathe();
+  // every caption once, all but invisible, so the browser does not do it in the middle of a camera move
+  document.body.classList.add('warm'); for (let i = 0; i < 3; i++) await Promise.race([new Promise(requestAnimationFrame), new Promise((r) => setTimeout(r, 120))]); document.body.classList.remove('warm');
+  // the two scenes the camera reaches last
+  const late = (b) => { world.join(b); b.awake = false; b.off = true; }; const o = { k: 2.4, still: true };
+  const yardP = yard(); await breathe(); yardB = hero(yardP.build(), { ...o, at: YP.toArray(), q: YQ, range: [I.photo + 0.5, 99] }); late(yardB); await breathe(); yardS = new YardScene(yardB.obj, yardP, fx, capEl('yard'), light); await bring(yardB.obj); MEM.push([I.yard, yardS, 'yard']);
+  const doorP = airportDoor(); await breathe(); const figure = himal({ top: 0x2f5fa8, trousers: 0x2b2f3a, pack: true, lit: true, skin: 0xd29a70 }); await breathe(); doorB = hero(doorP.build(), { ...o, at: AP.toArray(), q: AQ, range: [I.phone + 0.5, 99] }); late(doorB); doorS = new DoorScene(doorB.obj, doorP, capEl('door'), figure, light); await bring(doorB.obj); MEM.push([I.door, doorS, 'door']);
+  all = true; performance.mark('t_all');
+}
+/** draws the frozen moment without showing it, and picks the resolution now instead of in the middle of the blast */
+function rehearse() {
+  const back = []; const show = (o, v) => { back.push([o, o.visible]); o.visible = v; }; show(R.whole, false); show(R.blown, true); for (const h of heroes) { show(h.obj, true); back.push([h.obj, h.obj.visible, h.obj.position.clone(), h.obj.quaternion.clone()]); h.obj.position.copy(h.home); h.obj.quaternion.copy(h.homeQ); }
+  for (const q of sets) { const m = q.meshes[0].instanceMatrix; q.items.forEach((b, i) => { _m.compose(b.home, b.homeQ, _s.setScalar(b.scale)); _m.toArray(m.array, i * 16); }); m.needsUpdate = true; q.meshes.forEach((k) => show(k, true)); }
+  smoke.update(1, 0); smoke.u.uA.value = 1; const cam = camera.clone(); cam.position.copy(PATH[0].p); cam.lookAt(PATH[0].l); cam.updateMatrixWorld();
+  const gl = renderer.getContext(); const px = new Uint8Array(4); const time = () => { const t = performance.now(); key.shadow.needsUpdate = true; post.render(scene, cam, smoke); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+  time(); const ms = Math.min(time(), time()); stats.probe = ms; const px0 = LEVELS[level] ** 2; const full = ms / (0.35 + 0.65 * px0); let i = 0; const want = Math.sqrt(20 / full); while (i < LOW && LEVELS[i] > want + 0.04) i++; setLevel(i);
+  smoke.u.uA.value = 0; for (const [o, v, p, q] of back.reverse()) { if (p) { o.position.copy(p); o.quaternion.copy(q); } else o.visible = v; } shadowDue = true; update(0.001); post.render(scene, camera, smoke);
+}
+
+// ---------- the first picture ----------
+await Promise.all([...warmed, compile(scene), compile(flow.scene, flow.scene)]); performance.mark('t_shaders'); step(0.92); await nap();
+reset(); shown = 'x'; stT = 0; update(0.001); post.render(scene, camera, smoke); step(1);
 // ---------- the other worlds ----------
 document.querySelector('.bar').insertBefore(makeMap('nepal'), rail);
+// ---------- how it works ----------
+const touchy = matchMedia('(pointer: coarse)').matches;
+const guide = () => openGuide({
+  title: 'This is my story, and you can play with it', lead: 'Four places, from a village in Nepal to a device lab in Denmark. You start with a broken PC and a screwdriver.', simple: '../?cv', start: 'Start in Nepal', onStart: () => snd.start(),
+  items: [[touchy ? 'Drag' : 'Click and drag', 'Move the screwdriver, the photo and anything else that looks loose.'], ['Orange button', 'Does the same thing for you at every stop.'], [touchy ? 'Swipe up' : 'Scroll down', 'Flies on to the next memory.'], ['Menu at the top', 'Jumps to another place.']],
+});
+$('how').addEventListener('click', guide);
+for (const e of ['wheel', 'touchmove']) addEventListener(e, (ev) => { if (document.documentElement.classList.contains('guide-on') && !ev.target.closest('.guide-in')) ev.preventDefault(); }, { passive: false }); // the page stays put behind the guide
 hostNepal({ // asleep while another world runs, awake again when the visitor comes back
   pause() { paused = true; release(); stopGlide(); snd.calm(false); snd.nearBuzz(0); },
-  resume() { gone = false; doorS.hold = false; doorS.leave(); if (state === 'frozen') { scrollTo({ top: 9.35 * screenH(), behavior: 'instant' }); land(); snd.calm(true); } paused = false; prev = performance.now(); },
+  resume() { gone = false; if (doorS) { doorS.hold = false; doorS.leave(); } if (state === 'frozen') { scrollTo({ top: 9.35 * screenH(), behavior: 'instant' }); land(); snd.calm(true); } paused = false; prev = performance.now(); },
 });
-performance.mark('t_compiled'); document.body.classList.remove('loading'); prev = performance.now(); requestAnimationFrame(frame);
+performance.mark('t_compiled'); document.body.classList.remove('loading'); prev = performance.now(); requestAnimationFrame(frame); if (!guideSeen() && (!params.has('debug') || params.has('guide'))) guide();
+build().catch((e) => { console.error(e); fail(); });

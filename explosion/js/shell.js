@@ -6,8 +6,10 @@ import { himal } from './hero.js';
 import * as snd from './audio.js';
 import { Anime } from './anime.js';
 import { Flight } from './flight.js';
+import { openGuide, guideSeen } from './guide.js';
 
 const BASE = new URL('../', import.meta.url); // …/explosion/
+const SIMPLE = new URL('../?cv', BASE).href; // the simple portfolio. Without ?cv the root sends desktop visitors back here
 export const WORLDS = {
   nepal: { path: '', name: 'Nepal', years: 'Before 2021', title: 'The Frozen Explosion · Himal Sharma', tint: [0xff7a2e, 0x3a1206] },
   via: { path: 'via/', name: 'VIA University', years: '2021–2024', title: 'VIA University · Himal Sharma', tint: [0x7cc8ff, 0x2c5a86] },
@@ -47,10 +49,10 @@ export function makeMap(current) {
 function buildUi() {
   const root = el('div', 'shell'); root.id = 'shell';
   canvas = el('canvas'); canvas.id = 'world'; canvas.setAttribute('role', 'img'); root.append(canvas);
-  const bar = el('header', 'wbar'); const skip = el('a', 'skip', 'Skip to portfolio'); skip.href = new URL('../', BASE).href;
+  const bar = el('header', 'wbar'); const skip = el('a', 'simple', 'Simple portfolio'); skip.href = SIMPLE;
   const map = makeMap(null); const mute = el('button', '', 'Sound on'); mute.type = 'button'; mute.setAttribute('aria-pressed', 'false');
   mute.addEventListener('click', () => { const m = mute.getAttribute('aria-pressed') !== 'true'; mute.setAttribute('aria-pressed', String(m)); mute.textContent = m ? 'Sound off' : 'Sound on'; snd.start(); snd.setMuted(m); });
-  bar.append(skip, map, mute); root.append(bar);
+  const how = el('button', '', 'How it works'); how.type = 'button'; how.addEventListener('click', guide); const right = el('div', 'wright'); right.append(how, mute); bar.append(skip, map, right); root.append(bar);
   const say = el('section', 'say'); say.setAttribute('aria-live', 'polite'); root.append(say);
   const foot = el('div', 'wfoot'); const next = el('button', 'act ghost', 'Next stop'); next.type = 'button'; next.addEventListener('click', () => { snd.start(); next.blur(); walkNext(); });
   const dots = el('div', 'dots'); foot.append(dots, next); root.append(foot);
@@ -58,27 +60,38 @@ function buildUi() {
   document.body.append(root); ui = { root, bar, map, say, next, dots, hint, shown: null };
 }
 
+// talk: the stop whose caption is up. speaker: the stop being updated right now, so one stop never writes in another one's caption
+let talk = null; let speaker = null; let saidNow = false; let held = null;
+/** how to get around. Opens by itself in the first world a visitor sees, then from the button at the top */
+function guide() {
+  keys.clear(); openGuide({ name: 'worlds', title: 'How to look around', simple: SIMPLE, start: 'Start walking', items: [['Arrow keys or WASD', 'Walk around. You can also click the floor.'], ['Click things', 'Try everything. It works from wherever you stand, and up close you can drag things too.'], ['Next stop', 'Walks to the next thing to see. The arrow on the floor points there too.'], ['Portals', 'Lead to the next place in the story.'], ['Menu at the top', 'Jumps between the places.']] });
+}
+/** what the loading screen shows: k from 0 to 1, or null to hide it */
+function progress(k, name) {
+  let e = document.getElementById('wload'); if (!e) { if (k === null) return; e = el('div', 'wload', '<div><p></p><span class="wline"><i></i></span><a>Simple portfolio</a></div>'); e.id = 'wload'; e.querySelector('a').href = SIMPLE; document.body.append(e); }
+  if (k === null) { e.classList.remove('on'); return; } if (name) { e.querySelector('p').textContent = `Opening ${name}…`; e.classList.add('on'); } e.style.setProperty('--k', k);
+}
 /** fills the caption. s: { place, title, text, how, status, more: { label, html }, actions: [{ label, run, ghost }], links: [[label, href]] } */
 function say(s, key) {
-  if (ui.shown === key) return; ui.shown = key; const c = ui.say; c.classList.remove('on'); if (!s) return;
+  if (ui.shown === key) return; ui.shown = key; ui.late = null; clearTimeout(ui.wait); const c = ui.say; ui.filling = !!s; c.classList.remove('on'); if (!s) return;
   const fill = () => {
-    if (ui.shown !== key) return; c.replaceChildren();
+    if (ui.shown !== key) return; ui.filling = false; c.replaceChildren();
     if (s.place) c.append(el('p', 'place', s.place)); if (s.title) c.append(el('h2', '', s.title)); if (s.text) c.append(el('p', '', s.text)); if (s.how) c.append(el('p', 'how', s.how));
-    const st = el('p', 'status', s.status || ''); st.setAttribute('role', 'status'); c.append(st);
-    if (s.actions && s.actions.length) { const row = el('div', 'row'); s.actions.forEach((a) => { const b = a.href ? el('a', 'act' + (a.ghost ? ' ghost' : ''), a.label) : el('button', 'act' + (a.ghost ? ' ghost' : ''), a.label); if (a.href) b.href = a.href; else { b.type = 'button'; b.addEventListener('click', () => { snd.start(); a.run(); b.blur(); }); } row.append(b); }); c.append(row); }
+    const st = el('p', 'status', ui.late ?? (s.status || '')); st.setAttribute('role', 'status'); c.append(st);
+    if (s.actions && s.actions.length) { const row = el('div', 'row'); s.actions.forEach((a) => { const b = a.href ? el('a', 'act' + (a.ghost ? ' ghost' : ''), a.label) : el('button', 'act' + (a.ghost ? ' ghost' : ''), a.label); if (a.stop) b.classList.add('stop'); if (a.href) b.href = a.href; else { b.type = 'button'; b.addEventListener('click', () => { snd.start(); a.run(); b.blur(); }); } row.append(b); }); c.append(row); }
     if (s.links) { const p = el('p', 'links'); for (const [t, h] of s.links) { const a = el('a', '', t); a.href = h; p.append(a); } c.append(p); }
     if (s.more) { const d = el('details'); d.append(el('summary', '', s.more.label || 'How I did it'), el('div', '', s.more.html)); c.append(d); }
     c.classList.add('on');
   };
-  setTimeout(fill, 160);
+  ui.wait = setTimeout(fill, 160);
 }
 /** the line under the caption that changes while you play */
-function status(t) { const s = ui.say.querySelector('.status'); if (s && s.textContent !== t) s.textContent = t; }
+function status(t) { if (speaker && speaker !== talk) return; if (held !== null) { held = t; return; } if (ui.filling) { ui.late = t; return; } const s = ui.say.querySelector('.status'); if (s && s.textContent !== t) s.textContent = t; }
 
 // ---------- input ----------
 const keys = new Set(); const ray = new THREE.Raycaster(); const ground = new THREE.Plane(v3(0, 1, 0), 0);
 const input = { x: 0, y: 0, ndc: new THREE.Vector2(), ray: ray.ray, held: false, over: false, keys, vx: 0, vy: 0, pressed: new Set() };
-let grab = null; let downAt = null; const walkTo = { on: false, p: v3(), clip: false, then: null };
+let grab = null; let downAt = null; let downOn = null; const walkTo = { on: false, p: v3(), clip: false, then: null };
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const on = () => id && id !== 'nepal' && W && !busy;
 
@@ -86,37 +99,56 @@ function aim(e) { const x = (e.clientX / innerWidth) * 2 - 1; const y = 1 - (e.c
 function listen() {
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button || !on()) return; snd.start(); aim(e); input.held = true; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-    if (active && active.down && active.down(input)) { grab = active; canvas.classList.add('grabbing'); canvas.setPointerCapture(e.pointerId); return; } downAt = [e.clientX, e.clientY];
+    downOn = null; if (active && active.down && active.down(input)) { if (talk !== active) { talk = active; say(active.say, active.id); } grab = active; canvas.classList.add('grabbing'); canvas.setPointerCapture(e.pointerId); return; } downOn = pick(); downAt = [e.clientX, e.clientY];
   });
   addEventListener('pointermove', (e) => { if (!on()) return; aim(e); if (grab && grab.move) grab.move(input); });
   addEventListener('pointerup', (e) => {
     if (!on()) return; input.held = false; canvas.classList.remove('grabbing'); if (grab) { const g = grab; grab = null; if (g.up) g.up(input); return; }
-    if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 8 && !active) { aim(e); const hit = v3(); if (ray.ray.intersectPlane(ground, hit) && hit.distanceTo(player.pos) < 40) { walkTo.on = true; walkTo.clip = true; walkTo.then = null; walkTo.p.copy(hit); mark.position.set(hit.x, 0.03, hit.z); markT = 1; } } downAt = null;
+    const click = downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 8; if (click && downOn) { aim(e); if (downOn.far) runFar(downOn.far); else walkUp(downOn.to); } else if (click && !active) { aim(e); const hit = v3(); if (ray.ray.intersectPlane(ground, hit) && hit.distanceTo(player.pos) < 40) { walkTo.on = true; walkTo.clip = true; walkTo.then = null; walkTo.p.copy(hit); mark.position.set(hit.x, 0.03, hit.z); markT = 1; } } downAt = downOn = null;
   });
   addEventListener('keydown', (e) => {
     if (!on() || e.metaKey || e.ctrlKey || e.altKey) return; const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName); if (typing) return;
     if (MOVE[e.code] || e.code === 'Space') { if (e.code === 'Space' && document.activeElement && document.activeElement !== document.body) return; e.preventDefault(); snd.start(); }
     if (!e.repeat) input.pressed.add(e.code); keys.add(e.code); if (MOVE[e.code] && !(active && active.capture)) { walkTo.on = false; walkTo.then = null; }
-    if (e.code === 'KeyN' && !e.repeat) walkNext(); if (e.code === 'KeyE' && !e.repeat && active && active.say && active.say.actions && active.say.actions[0].run) active.say.actions[0].run();
+    if (e.code === 'KeyN' && !e.repeat) walkNext(); if (e.code === 'KeyE' && !e.repeat && talk && talk.say && talk.say.actions && talk.say.actions[0].run) talk.say.actions[0].run();
   });
   addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); input.held = false; if (grab) { const g = grab; grab = null; if (g.up) g.up(input); } });
   addEventListener('popstate', () => { const w = whichWorld(); if (w !== id) go(w, { push: false }); });
 }
 function whichWorld() { const p = location.pathname; return ORDER.find((w) => WORLDS[w].path && p.includes('/' + WORLDS[w].path)) || 'nepal'; }
 
+// ---------- clicking from anywhere ----------
+const seen3d = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+/** what is under the pointer away from the stop he stands at: a stop's name (walk there), its things (use them from here), or a portal (walk in) */
+function pick() {
+  const near = (list) => list.sort((p, q) => p.d - q.d)[0]; const from = camera.position; const others = stations.filter((s) => s !== active); const hits = [];
+  for (const s of others) { const l = s.sign.group.children[1]; if (!seen3d(l) || l.material.opacity < 0.3) continue; const h = ray.intersectObject(l, false)[0]; if (h) hits.push({ to: s, d: h.distance }); } if (hits.length) return near(hits);
+  for (const s of others) if (s.far && s.far.hit(input)) hits.push({ far: s, d: Math.hypot(s.pos[0] - from.x, s.pos[1] - from.z) }); if (hits.length) return near(hits);
+  for (const p of portals) { if (p.shut || !seen3d(p.obj.group)) continue; const h = ray.intersectObject(p.obj.group.children[0], false)[0]; if (h) hits.push({ to: p, d: h.distance }); } return hits.length ? near(hits) : null;
+}
+/** uses a stop's things while he stands somewhere else, and shows that stop's caption */
+function runFar(s) { const up = talk === s && !!ui.say.childElementCount; talk = s; saidNow = false; held = ''; try { s.far.run(input); } finally { const t = held; held = null; if (!saidNow && !up) say(s.say, s.id); if (t) status(t); } farAt.copy(player.pos); if (!active) player.face = Math.atan2(s.pos[0] - player.pos.x, s.pos[1] - player.pos.z); }
+const farAt = v3();
+function walkUp(s) { if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; }
+
 // ---------- walking and the camera ----------
 let active = null; const mark = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); let markT = 0;
 const cam = { p: v3(), l: v3(), fov: 45, sx: 0, init: false }; const goal = { p: v3(), l: v3(), fov: 45, sx: 0 }; const a = v3(); const move = v3();
 
-function walkNext() {
-  if (!on()) return; const stops = [...stations, ...portals.filter((p) => p.next)]; const i = active ? stops.indexOf(active) : stops.findIndex((s) => !s.seen); const s = stops[active ? (i + 1) % stops.length : Math.max(0, i)];
-  walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; if (active) leave();
-}
-function enter(s) { active = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; player.stopWave(); player.feel('happy', 1.1); if (!reduce) { player.squash(3.2); anime.mark('!'); anime.puff([player.pos.x, 0.08, player.pos.z], 5, 0.8); } }
-function leave() { if (!active) return; const s = active; active = null; s.left = true; if (grab) { grab = null; } if (s.leave) s.leave(); say(null, ''); drawDots(); }
+/** where the story goes on from here: the stop after this one, else the first one not seen yet, else the portal */
+/** the way out, once every stop is seen. A way out that is still shut counts from the last stop: walking on opens it */
+function wayOut() { const p = portals.find((q) => q.next); return p && stations.every((s) => s.seen) && (!p.shut || active === stations[stations.length - 1]) ? p : null; }
+function upNext() { const out = wayOut(); if (out) return out; if (active) return stations[(stations.indexOf(active) + 1) % stations.length]; return stations.find((s) => !s.seen) || stations[stations.length - 1]; }
+function walkNext() { if (on()) walkUp(upNext()); }
+const way = kit.wayfinder(0xffffff); way.group.traverse((o) => { if (o.isMesh) o.geometry.userData.shared = o.material.userData.shared = true; });
+let shutWas = false;
+function showWay(dt) { if (shutWas === portals.some((p) => p.next && !p.shut)) drawDots(); // the way out has just opened or closed
+  const s = active || busy ? null : upNext(); let to = null; if (s) { const p = s.obj; to = { x: s.pos[0], z: s.pos[1], y: p ? 4.45 * p.group.scale.y + (s.y || 0) : 3.5 }; } way.update(dt, now, player.pos, to, !!to && !walkTo.then && Math.hypot(to.x - player.pos.x, to.z - player.pos.z) > 3 && !(player.airborne && now < 1.1), reduce); }
+function enter(s) { active = talk = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; player.stopWave(); player.feel('happy', 1.1); if (!reduce) { player.squash(3.2); anime.mark('!'); anime.puff([player.pos.x, 0.08, player.pos.z], 5, 0.8); } }
+function leave() { if (!active) return; const s = active; active = null; s.left = true; if (grab) { grab = null; } if (s.leave) s.leave(); talk = null; say(null, ''); drawDots(); }
 function drawDots() {
-  ui.dots.replaceChildren(...stations.map((s) => { const b = el('button', s === active ? 'on' : s.seen ? 'seen' : ''); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.addEventListener('click', () => { b.blur(); if (s === active) return; if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; }); return b; }));
-  const all = stations.every((s) => s.seen); const nx = portals.find((p) => p.next); ui.next.textContent = all && nx ? nx.label : active || stations.some((s) => s.seen) ? 'Next stop' : 'Start here'; ui.next.classList.toggle('ghost', !!active);
+  ui.dots.replaceChildren(...stations.map((s) => { const b = el('button', s === active ? 'on' : s.seen ? 'seen' : ''); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.addEventListener('click', () => { b.blur(); if (s === active) return; walkUp(s); }); return b; }));
+  const out = wayOut(); shutWas = !portals.some((p) => p.next && !p.shut); ui.next.textContent = out ? out.label : active || stations.some((s) => s.seen) ? 'Next stop' : 'Start here'; ui.next.classList.toggle('ghost', !!active);
 }
 function collide(p) {
   const R = 0.38; const b = W.bounds; if (b) { p.x = clamp(p.x, b[0] + R, b[2] - R); p.z = clamp(p.z, b[1] + R, b[3] - R); }
@@ -138,6 +170,7 @@ function walk(dt) {
   // arriving at, and leaving, a stop
   const dist = (s) => Math.hypot(player.pos.x - s.pos[0], player.pos.z - s.pos[1]);
   if (!active && ui.shown === 'intro' && W.spawn && Math.hypot(player.pos.x - W.spawn.pos[0], player.pos.z - W.spawn.pos[1]) > 6) say(null, 'walk');
+  if (talk && !active && player.pos.distanceTo(farAt) > 3.5) { talk = null; say(null, 'walk'); }
   if (active) { if (dist(active) > (active.r || 1.6) + 0.35) leave(); } else for (const s of stations) { const d = dist(s); if (d > (s.r || 1.6) + 0.3) s.left = false; if (walkTo.on && walkTo.then && walkTo.then !== s) continue; if (d < (walkTo.then === s ? 0.3 : s.r || 1.6) && !s.left) { walkTo.then = null; enter(s); break; } if (s.left && walkTo.then === s && d < 0.3) { s.left = false; } }
   for (const p of portals) { const d = dist(p); p.obj.near = clamp((4.5 - d) / 3); if (d < 5) preload(p.to); if (d < 1.0 && !p.shut && !(walkTo.then && walkTo.then !== p)) { go(p.to, { portal: p }); return; } }
 }
@@ -151,13 +184,13 @@ function look(dt) {
 }
 
 // ---------- loop ----------
-let level = 0; let slow = 0; const LEVELS = [1, 0.85, 0.7, 0.58]; const stats = { ms: 0, frames: 0 }; let prev = 0; let sunN = 0;
+let level = 0; let slow = 0; const LEVELS = [1, 0.85, 0.7, 0.58]; const stats = { ms: 0, frames: 0 }; let prev = 0; let sunN = 0; let tick = 0;
 function resize() { const w = innerWidth; const h = innerHeight; let r = Math.min(devicePixelRatio || 1, 2); r = Math.min(r, Math.sqrt(1.5e6 / (w * h))) * LEVELS[level]; renderer.setPixelRatio(r); renderer.setSize(w, h, false); }
 function update(dt) {
   if (anime.stop > 0) { anime.stop -= dt; flight.update(dt); return; } // an impact holds the picture for a moment
   now += dt; if (W) { if (!busy) walk(dt); else player.update(dt, 0); if (!W) return;
-    if (!busy && active && active.hover) canvas.classList.toggle('can-grab', input.over && !!active.hover(input)); else if (!active) canvas.classList.remove('can-grab');
-    for (const s of stations) if (s.update) s.update(dt, now, s === active, input); if (W.update) W.update(dt, now, input); for (const p of portals) p.obj.update(dt, now); for (const s of stations) if (s.sign) s.sign.update(dt, now, s === active, s.seen);
+    const hold = !busy && !!active && !!active.hover && input.over && !!active.hover(input); canvas.classList.toggle('can-grab', hold); if (hold || busy || !input.over) canvas.classList.remove('can-click'); else if (tick++ % 5 === 0) canvas.classList.toggle('can-click', !!pick());
+    for (const s of stations) if (s.update) { speaker = s; try { s.update(dt, now, s === active, input); } finally { speaker = null; } } if (W.update) W.update(dt, now, input); for (const p of portals) p.obj.update(dt, now); for (const s of stations) if (s.sign) s.sign.update(dt, now, s === active, s.seen); showWay(dt);
     markT = Math.max(0, markT - dt * 1.6); mark.visible = markT > 0; mark.material.opacity = markT; mark.scale.setScalar(1.4 - markT * 0.4); anime.update(dt); look(dt); if (W.sun) { const s = W.sun; const f = active && active.focus ? a.set(...active.focus) : player.pos; s.target.position.lerp(f, 0.2); s.position.copy(s.target.position).add(s.userData.off); s.target.updateMatrixWorld(); } }
   input.pressed.clear(); input.vx = input.vy = 0; flight.update(dt);
 }
@@ -175,37 +208,42 @@ function frame(t) {
 // ---------- going from world to world ----------
 export function preload(w) { if (w === 'nepal' || !WORLDS[w]) return null; if (!loading.has(w)) { const p = import(`./worlds/${w}.js`); p.catch(() => loading.delete(w)); loading.set(w, p); } return loading.get(w); }
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms)); const breathe = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(done, 60); }); // lets the page draw once
 async function build(w, from) {
-  const mod = await preload(w); const sc = new THREE.Scene(); const me = himal(mod.look); const ctx = { THREE, kit, snd, scene: sc, renderer, camera, anime, player: me, input, reduce, status, say: (s, k) => say(s, k), go, quality: level, from };
-  const world = await mod.create(ctx); sc.add(me.group, mark); const st = world.stations || []; const po = world.portals || [];
+  const mod = await preload(w); if (window.fontsReady) await Promise.race([window.fontsReady, pause(500)]); /* signs are drawn with it */ progress(0.72); await breathe(); const sc = new THREE.Scene(); const me = himal(mod.look); const ctx = { THREE, kit, snd, scene: sc, renderer, camera, anime, player: me, input, reduce, status, say: (s, k) => { if (speaker && speaker !== talk) return; saidNow = true; say(s, k); }, go, quality: level, from };
+  const world = await mod.create(ctx); sc.add(me.group, mark, way.group); const st = world.stations || []; const po = world.portals || [];
   for (const s of st) { s.sign = kit.sign(s.name, WORLDS[w].tint[0]); s.sign.group.position.set(s.pos[0], 0, s.pos[1]); sc.add(s.sign.group); }
-  for (const p of po) { p.obj = kit.portal(p.kind || p.to, WORLDS[p.to].tint, p.label); p.obj.group.position.set(p.pos[0], p.y || 0, p.pos[1]); p.obj.group.rotation.y = p.ry || 0; sc.add(p.obj.group); }
+  for (const p of po) { p.obj = kit.portal(p.kind || p.to, WORLDS[p.to].tint, p.label, p.next); p.obj.group.position.set(p.pos[0], p.y || 0, p.pos[1]); p.obj.group.rotation.y = p.ry || 0; sc.add(p.obj.group); }
   const sp = world.spawn || { pos: [0, 0], ry: Math.PI }; me.pos.set(sp.pos[0], 0, sp.pos[1]); me.face = me.turn = sp.ry ?? Math.PI; me.update(0, 0);
-  return { world, sc, me, st, po };
+  progress(0.86); await breathe(); return { world, sc, me, st, po };
 }
 function free(sc) { sc.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if (m.userData.shared) continue; for (const k in m) if (m[k] && m[k].isTexture && !m[k].userData.shared) m[k].dispose(); m.dispose(); } if (o.isInstancedMesh) o.dispose(); if (o.shadow && o.shadow.map) o.shadow.map.dispose(); }); }
 
 /** flies to another world. opts: portal (the one being walked into), at ([x, y] on the screen where the opening starts), push (add to the browser history) */
 export async function go(w, opts = {}) {
-  if (busy || w === id || !WORLDS[w]) return; busy = true; snd.start(); boot(); const old = id; const url = new URL(WORLDS[w].path, BASE); if (params.has('debug')) url.search = location.search;
+  if (busy || w === id || !WORLDS[w] || (flight && flight.on)) return; busy = true; snd.start(); boot(); const old = id; const url = new URL(WORLDS[w].path, BASE); if (params.has('debug')) url.search = location.search;
   if (w === 'nepal' && !nepal) { ui.root.classList.add('on'); await cover(old, w, opts); location.href = url.href; return; }
   ui.root.classList.add('on'); document.documentElement.classList.add('flying'); say(null, ''); const ready = w === 'nepal' ? Promise.resolve(null) : build(w, old);
   let made = null; ready.catch(() => 0); started = true;
   try {
     await cover(old, w, opts); // the opening has grown over the whole screen
     if (opts.push !== false) history.pushState({ w }, '', url); document.title = WORLDS[w].title;
-    if (old === 'nepal' && nepal) nepal.pause(); active = null; grab = null; if (W) { const o = W; const os = scene; W = null; if (o.dispose) o.dispose(); free(os); }
-    made = await ready;
+    if (old === 'nepal' && nepal) nepal.pause(); active = talk = null; grab = null; if (W) { const o = W; const os = scene; W = null; if (o.dispose) o.dispose(); free(os); }
+    const slow = setTimeout(() => progress(0.5, WORLDS[w].name), 450); try { made = await ready; } finally { clearTimeout(slow); }
   } catch (e) { console.error(e); location.href = url.href; return; }
-  id = w;
+  id = w; document.body.classList.remove(...ORDER); if (w !== 'nepal') document.body.classList.add(w); // the accent colour
   if (w === 'nepal') { document.documentElement.classList.remove('world-on'); nepal.resume(); } else { document.documentElement.classList.add('world-on'); await stage(made); }
   ui.map.mark(w); document.querySelectorAll('.map').forEach((m) => m.mark && m.mark(w));
-  document.documentElement.classList.remove('flying'); if (w !== 'nepal') land(); await flight.open(); busy = false;
-  if (w === 'nepal') { ui.root.classList.remove('on'); started = false; } else if (!active) say(W.intro, 'intro');
+  document.documentElement.classList.remove('flying'); if (w !== 'nepal') { arrive(); return; } await flight.open(); busy = false; ui.root.classList.remove('on'); started = false;
+}
+/** the picture opens and he can walk at once */
+function arrive() {
+  progress(null); land(); flight.open(); busy = false; say(W.intro, 'intro'); const here = W; if (!guideSeen('worlds') && (!params.has('debug') || params.has('guide'))) setTimeout(() => { if (W === here && !guideSeen('worlds')) guide(); }, 1300);
+  const nx = portals.find((p) => p.next); if (nx) setTimeout(() => (window.requestIdleCallback || setTimeout)(() => preload(nx.to)), 3500); // the next world comes in while he is busy here
 }
 async function stage({ world, sc, me, st, po }) {
   W = world; scene = sc; player = me; stations = st; portals = po; walkTo.on = false; walkTo.then = null; cam.init = false; now = 0; still = 0; anime.attach(sc, me); if (W.sun) { W.sun.userData.off = W.sun.position.clone().sub(W.sun.target.position); scene.add(W.sun.target); }
-  drawDots(); ui.hint.textContent = ''; look(0.016); renderer.toneMappingExposure = W.exposure || 1; try { await renderer.compileAsync(scene, camera); } catch (e) { /* the first frame compiles instead */ }
+  way.tint(WORLDS[id].tint[0]); drawDots(); ui.hint.textContent = ''; look(0.016); renderer.toneMappingExposure = W.exposure || 1; progress(0.92); try { await renderer.compileAsync(scene, camera); } catch (e) { /* the first frame compiles instead */ }
 }
 /** he drops out of the portal and lands facing the visitor */
 function land() { player.face = player.turn = Math.atan2(cam.p.x - player.pos.x, cam.p.z - player.pos.z); if (!reduce) setTimeout(() => { if (W && player) player.drop(); }, 180); }
@@ -213,7 +251,7 @@ function cover(from, to, o) { const q = v3(); let at = o.at || [0.5, 0.5]; if (o
 
 let booted = false;
 function boot() {
-  if (booted) return; booted = true; buildUi(); renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.autoClear = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  if (booted) return; booted = true; buildUi(); renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.autoClear = false; renderer.debug.checkShaderErrors = params.has('debug'); /* asking for errors stalls every new shader */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
   camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160); flight = new Flight(reduce); anime = new Anime(reduce); mark.geometry.userData.shared = mark.material.userData.shared = true; addEventListener('resize', resize); resize(); listen(); requestAnimationFrame(frame);
   if (params.has('debug')) window.__w = { get id() { return id; }, get W() { return W; }, get active() { return active && active.id; }, get busy() { return busy; }, get player() { return player; }, stations: () => stations, portals: () => portals, camera, renderer, input, stats, flight, anime, cam, get scene() { return scene; }, go, walkNext, get level() { return level; }, set paused(v) { paused = v; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); }, visit(sid) { const s = stations.find((q) => q.id === sid); if (active && active !== s) leave(); player.pos.set(s.pos[0], 0, s.pos[1]); if (active !== s) enter(s); }, act(i = 0) { active.say.actions[i].run(); } };
 }
@@ -223,6 +261,6 @@ export function warmUp(w) { if (!loading.has(w)) { preload(w); boot(); } }
 export function hostNepal(api) { nepal = api; id = 'nepal'; }
 /** called by a world's own page */
 export async function start(w) {
-  boot(); busy = true; ui.root.classList.add('on'); document.documentElement.classList.add('world-on'); started = true; id = w; flight.fill(WORLDS[w].tint, w);
-  try { const made = await build(w, null); await stage(made); ui.map.mark(w); document.body.classList.remove('loading'); land(); await flight.open(); busy = false; say(W.intro, 'intro'); } catch (e) { console.error(e); if (window.loadFailed) window.loadFailed(); else throw e; }
+  progress(0.6); boot(); busy = true; ui.root.classList.add('on'); document.documentElement.classList.add('world-on'); started = true; id = w; flight.fill(WORLDS[w].tint, w);
+  try { const made = await build(w, null); await stage(made); ui.map.mark(w); document.body.classList.remove('loading'); arrive(); } catch (e) { console.error(e); progress(null); if (window.loadFailed) window.loadFailed(); else throw e; }
 }

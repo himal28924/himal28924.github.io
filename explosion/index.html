@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070505">
 <title>The Frozen Explosion · Himal Sharma</title>
-<meta name="description" content="As a kid Himal Sharma blew up the family PC with a screwdriver. Fly through the frozen explosion, then walk through the years that followed.">
+<meta name="description" content="Himal Sharma once blew up the family PC with a screwdriver, and he still opens things up to see how they work. Fly through the explosion, then walk through what he built next.">
 <link rel="canonical" href="https://himal28924.github.io/explosion/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://himal28924.github.io/explosion/">
 <meta property="og:title" content="The Frozen Explosion · Himal Sharma">
-<meta property="og:description" content="As a kid I blew up the family PC with a screwdriver. Fly through the frozen explosion, then walk through the years that followed.">
+<meta property="og:description" content="I once blew up the family PC with a screwdriver, and I still open things up to see how they work. Fly through the explosion, then walk through what I built next.">
 <meta property="og:image" content="https://himal28924.github.io/explosion/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -19,22 +19,45 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23ff7a2e%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script>let fontsIn; window.fontsReady = new Promise((r) => { fontsIn = r; });</script>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'; fontsIn()" onerror="fontsIn()">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="worlds.css">
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js" crossorigin>
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/kit.js">
+<link rel="modulepreload" href="js/parts.js">
+<link rel="modulepreload" href="js/room.js">
+<link rel="modulepreload" href="js/physics.js">
+<link rel="modulepreload" href="js/fx.js">
+<link rel="modulepreload" href="js/post.js">
+<link rel="modulepreload" href="js/memories.js">
+<link rel="modulepreload" href="js/memories2.js">
+<link rel="modulepreload" href="js/playthings.js">
+<link rel="modulepreload" href="js/hero.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/shell.js">
+<link rel="modulepreload" href="js/wkit.js">
+<link rel="modulepreload" href="js/anime.js">
+<link rel="modulepreload" href="js/flight.js">
+<link rel="modulepreload" href="js/guide.js">
 </head>
 <body class="loading">
 <canvas id="stage" role="img" aria-label="3D scene: an old PC on a desk at sunset. After the explosion its parts hang frozen in the air."></canvas>
 <div class="veil" id="veil" aria-hidden="true"></div>
 
 <header class="bar">
-  <a class="skip" href="../">Skip to portfolio</a>
+  <a class="skip" href="../?cv">Simple portfolio</a>
   <nav class="rail" id="rail" aria-label="Chapters">
     <button id="chap" type="button" aria-expanded="false" aria-controls="chapters"><span>The explosion</span></button>
     <ol id="chapters">
@@ -46,21 +69,22 @@
       <li><button type="button">The airport</button></li>
     </ol>
   </nav>
-  <button id="mute" type="button" aria-pressed="false">Sound on</button>
+  <div class="tools"><button id="how" type="button">How it works</button><button id="mute" type="button" aria-pressed="false">Sound on</button></div>
 </header>
 
 <main>
   <section class="cap" id="cap-intro">
     <p class="place">Purtighat, Gulmi, Nepal</p>
-    <h1>Our PC broke, so I opened it.</h1>
+    <h1>Our PC broke. I&nbsp;had a&nbsp;screwdriver.</h1>
+    <p>The nearest repair shop was about a day’s ride away, and a repair took weeks. So I thought: I can fix this myself.</p>
     <p class="how" id="how-intro">Drag the screwdriver into the power supply.</p>
     <button class="act" id="poke" type="button">Poke it</button>
     <button class="act ghost" id="ring" type="button">Change the ringtone</button>
   </section>
 
   <section class="cap" id="cap-freeze">
-    <h2>The main switch saved the day.</h2>
-    <p>Now I build things that don’t blow up.</p>
+    <h2>Kaboom. I still open things up.</h2>
+    <p>The main switch cut the power and saved the day. These days I open up slow calls, old code and stubborn devices, and they work when I’m done.</p>
     <p class="how" id="how-freeze">Everything here is loose. Grab it, spin it, throw it.</p>
     <p class="status" id="state-play" role="status"></p>
     <button class="act first" id="goon" type="button">Fly on</button>
@@ -68,52 +92,60 @@
   </section>
 
   <section class="cap mem" id="cap-laptop">
-    <h2>Half of Dad’s laptop screen was dead.</h2>
-    <p class="before">Drag the window to the half that works.</p>
-    <p class="after">I still find a way around the problem.</p>
+    <h2>Half the screen was dead. The other half wasn’t.</h2>
+    <p class="before">Dad wasn’t going to pay for a new screen, but I wanted to use that laptop. Drag the window to the half that works.</p>
+    <p class="after">Windows key plus an arrow, and it was usable again. Soon I was helping Dad run his business on it.</p>
     <button class="act before" id="do-laptop" type="button">Snap the window</button>
   </section>
 
   <section class="cap mem" id="cap-photo">
-    <h2>I helped neighbours reach their children abroad.</h2>
-    <p class="before">Calls, emails and photos, often for free.</p>
-    <p class="after">Sent, all the way from the village.</p>
+    <h2>In our village, I was tech support.</h2>
+    <p class="before">Many neighbours had children abroad and didn’t know how to call, email or send a photo. So I worked it out and did it for them, often for free.</p>
+    <p class="after">Sent. From our village to the other side of the world.</p>
     <button class="act before" id="do-photo" type="button">Send the photo</button>
   </section>
 
   <section class="cap mem" id="cap-phone">
-    <h2>At school I shared songs and games with my friends.</h2>
-    <p class="before">I downloaded them on Dad’s phone in class 10.</p>
-    <p class="after">Now the other students have them too.</p>
-    <button class="act before" id="do-phone" type="button">Share with friends</button>
+    <h2>One phone, and a whole class that wanted games.</h2>
+    <p class="before">In class 10 I took Dad’s phone to school. I downloaded the songs and games everyone wanted, then I passed them on.</p>
+    <p class="after">Everybody got a copy. If there was a way to get it, I found it.</p>
+    <button class="act before" id="do-phone" type="button">Share with the class</button>
   </section>
 
   <section class="cap mem" id="cap-yard">
-    <h2>During COVID I started a recycling business with my dad.</h2>
-    <p class="before">Our drivers sold to other buyers despite our deal, so I had to rethink the plan.</p>
-    <p class="after">I rebuilt the plan around cardboard and plastic. The business survived and grew.</p>
+    <h2>COVID shut our business. I had a plan.</h2>
+    <p class="before">I planned a recycling business with my dad. Then the drivers sold to other buyers, despite our deal. I needed a plan that worked without them.</p>
+    <p class="after">I travelled, talked to a lot of people and rebuilt it around cardboard and plastic. The business survived, and it grew.</p>
     <button class="act before" id="do-yard" type="button">Switch to cardboard and plastic</button>
   </section>
 
   <section class="cap mem" id="cap-door">
     <p class="place">February 2021</p>
-    <h2>I landed in Denmark.</h2>
-    <p class="before">Time to step outside the airport.</p>
-    <p class="after">I felt the cold and went straight back inside.</p>
+    <h2>I landed in Denmark with nowhere to sleep.</h2>
+    <p class="before">On the plane’s free Wi-Fi I texted a friend and got an answer. That was the whole plan. Time to step outside.</p>
+    <p class="after">So cold that I went straight back inside. Then I tried again.</p>
     <button class="act before" id="do-door" type="button">Open the door</button>
     <button class="act after" id="leave" type="button">Go out again</button>
   </section>
 </main>
 
+<div class="pin" id="pin-driver" aria-hidden="true"><b>Drag the screwdriver</b></div>
+<div class="pin spot" id="pin-psu" aria-hidden="true"><b>Into the power supply</b></div>
+
 <p class="sr" id="live" role="status"></p>
 
 <div class="fallback" id="fallback" hidden>
-  <p>As a kid in Purtighat, Nepal, I blew up our PC with a screwdriver. Now I build software that has to work.</p>
+  <p>In Purtighat, Nepal, I blew up our PC with a screwdriver because I wanted to fix it myself. I still open things up to see how they work, and now I build software that has to work.</p>
   <p>Write to me at <a href="mailto:himal28925@gmail.com">himal28925@gmail.com</a>, or find me on <a href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a> and <a href="https://github.com/himal28924">GitHub</a>.</p>
-  <p>The 3D version couldn’t load here. <a href="">Try again</a> or <a href="../">go to my portfolio</a>.</p>
+  <p>The 3D version couldn’t load here. <a href="">Try again</a> or <a href="../?cv">open the simple portfolio</a>.</p>
 </div>
-<div class="load" id="load">Opening the case…</div>
+<div class="load" id="load">
+  <div class="load-in"><p id="load-text" role="status">Opening the case…</p><div class="load-bar" id="load-bar"></div><p>In a hurry? <a href="../?cv">Open the simple portfolio</a></p></div>
+</div>
 <script>
+// Real progress: the files first, then main.js reports each piece of the room it has made.
+let loadAt = 0; window.loadStep = (k) => { if (k > loadAt) { loadAt = k; document.getElementById('load-bar').style.setProperty('--k', k); } };
+{ const files = new Set([...document.querySelectorAll('link[rel=modulepreload]')].map((l) => l.href)); const all = files.size; if (window.PerformanceObserver) new PerformanceObserver((l, o) => { for (const e of l.getEntries()) files.delete(e.name); loadStep(0.04 + 0.32 * (1 - files.size / all)); if (!files.size) o.disconnect(); }).observe({ type: 'resource', buffered: true }); }
 // If a file or the 3D setup fails before the scene is ready, show the text version instead of loading forever.
 function loadFailed() {
   if (!document.body.classList.contains('loading')) return;
@@ -121,6 +153,6 @@ function loadFailed() {
 }
 addEventListener('error', loadFailed); addEventListener('unhandledrejection', loadFailed);
 </script>
-<script type="module" src="js/main.js" onerror="loadFailed()"></script>
+<script>{ let begun = false; const begin = () => { if (begun) return; begun = true; import('./js/main.js').catch((e) => { console.error(e); loadFailed(); }); }; requestAnimationFrame(() => setTimeout(begin)); setTimeout(begin, 80); } // lets the loading screen be drawn first</script>
 </body>
 </html>

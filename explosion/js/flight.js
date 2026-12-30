@@ -50,9 +50,9 @@ export class Flight {
   end() { const d = this.done; this.done = null; if (d) d(); }
   update(dt) {
     if (!this.on) { this.kick *= Math.exp(-dt * 6); return; } this.t += dt; const u = this.u; u.uT.value += dt * (this.reduce ? 0.15 : 1); const q = this.reduce ? 0.35 : 1;
-    if (this.st === 'in') { const k = clamp(this.t / (0.75 * q)); u.uIn.value = 0.12 * smooth(k * 3) + 3.4 * Math.pow(k, 3); this.kick = this.reduce ? 0 : 14 * k * k; if (k >= 1) { this.covers = true; this.st = 'fly'; this.t = 0; } }
-    if (this.st === 'fly') { u.uMix.value = Math.max(u.uMix.value, clamp(this.t / (0.75 * q))); if (this.t > 0.85 * q) this.end(); }
-    if (this.st === 'out') { const k = clamp(this.t / (0.8 * q)); u.uMix.value = 1; u.uOut.value = 0.05 + 3.4 * Math.pow(k, 2.4); this.kick = this.reduce ? 0 : 12 * (1 - smooth(k)); if (k >= 1) { this.on = false; this.st = ''; this.kick = 0; this.end(); } }
+    if (this.st === 'in') { const k = clamp(this.t / (0.6 * q)); u.uIn.value = 0.12 * smooth(k * 3) + 3.4 * Math.pow(k, 3); this.kick = this.reduce ? 0 : 14 * k * k; if (k >= 1) { this.covers = true; this.st = 'fly'; this.t = 0; } }
+    if (this.st === 'fly') { u.uMix.value = Math.max(u.uMix.value, clamp(this.t / (0.42 * q))); if (this.t > 0.45 * q) this.end(); }
+    if (this.st === 'out') { const k = clamp(this.t / (0.6 * q)); u.uMix.value = 1; u.uOut.value = 0.05 + 3.4 * Math.pow(k, 2.4); this.kick = this.reduce ? 0 : 12 * (1 - smooth(k)); if (k >= 1) { this.on = false; this.st = ''; this.kick = 0; this.end(); } }
   }
   render(r) { const s = r.domElement; this.u.uAsp.value = s.width / Math.max(1, s.height); r.render(this.scene, this.cam); }
 }

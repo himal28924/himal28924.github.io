@@ -1,14 +1,15 @@
 // All sound is synthesised. Struck parts ring with a few inharmonic partials, like real metal and glass.
-// the room echo and the noise are drawn up while the page loads, so the first sound never stalls a frame
-const NOISE = Float32Array.from({ length: 48000 * 4 }, () => Math.random() * 2 - 1); let nb;
-const IR = [0, 1].map((c) => { const len = 48000 * 2.6 | 0; const d = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += (NOISE[(i + c * 60000) % NOISE.length] - lp) * (0.55 - 0.45 * t); const q = 1 - t; d[i] = lp * q * q * q; } return d; });
+// the room echo and the noise are drawn up in a quiet moment after the page has loaded, so they delay neither the first picture nor the first sound
+let NOISE; let IR; let nb;
+function prep() { if (IR) return; NOISE = Float32Array.from({ length: 48000 * 4 }, () => Math.random() * 2 - 1); IR = [0, 1].map((c) => { const len = 48000 * 2.6 | 0; const d = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += (NOISE[(i + c * 60000) % NOISE.length] - lp) * (0.55 - 0.45 * t); const q = 1 - t; d[i] = lp * q * q * q; } return d; }); }
+setTimeout(() => (window.requestIdleCallback || setTimeout)(prep), 1500);
 let ctx, master, verb, dry, hum, buzz, muted = false;
 const last = {};
 let woke = false;
 export function start() { if (!ctx) build(); if (!ctx) return; woke = true; if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); }
 function build() {
   if (ctx) return;
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; prep();
   ctx = new AC(); master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; master.connect(comp).connect(ctx.destination);
   dry = ctx.createGain(); dry.connect(master);

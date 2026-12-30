@@ -45,6 +45,8 @@ export class World {
     const B = this.bodies;
     for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) if (this.touch(B[i], B[j], 0.01)) this.skip.add(i * 4096 + j);
   }
+  /** the same for one body that is added later */
+  join(b) { b.pos.copy(b.home); b.q.copy(b.homeQ); b.sync(); for (const o of this.bodies) if (o !== b && this.touch(o, b, 0.01)) this.skip.add(Math.min(o.id, b.id) * 4096 + Math.max(o.id, b.id)); }
   touch(a, b, pad = 0) {
     if (a.pos.distanceTo(b.pos) > a.radius + b.radius + pad) return null;
     let best = null; let depth = 0;

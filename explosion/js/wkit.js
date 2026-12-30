@@ -25,7 +25,8 @@ export const glow = (color, k = 1, o = {}) => { const m = new THREE.MeshBasicMat
 
 // ---------- shapes ----------
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-export const rbox = (w, h, d, r = 0.04, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01));
+const boxes = new Map(); // the same box is asked for again and again: a copy is much cheaper than a new one
+export const rbox = (w, h, d, r = 0.04, seg = 2) => { const k = `${w},${h},${d},${r},${seg}`; let g = boxes.get(k); if (!g) { g = new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2.01, h / 2.01, d / 2.01)); boxes.set(k, g); } return new THREE.BufferGeometry().copy(g); };
 export const cyl = (r1, r2, h, seg = 20) => new THREE.CylinderGeometry(r1, r2, h, seg);
 export const ball = (r, a = 18, b = 12) => new THREE.SphereGeometry(r, a, b);
 export const ring = (R, r, a = 10, b = 32) => new THREE.TorusGeometry(R, r, a, b);
@@ -78,14 +79,26 @@ export function sign(name, color) {
   return { group, update(dt, t, active, seen) { k += ((active ? 0 : 1) - k) * ease(dt, 6); r.scale.setScalar(1 + 0.07 * Math.sin(t * 2.4)); m.opacity = k * (seen ? 0.35 : 0.95); l.material.opacity = k; l.position.y = 2.75 + 0.06 * Math.sin(t * 1.7); group.visible = k > 0.02; } };
 }
 
+/** shows the way on: an arrow on the floor in front of him, and a marker bobbing over the place it leads to */
+export function wayfinder(color) {
+  const flat = (k) => { const s = new THREE.Shape(); [[0, 0.52], [0.44, 0.02], [0.17, 0.02], [0.17, -0.42], [-0.17, -0.42], [-0.17, 0.02], [-0.44, 0.02]].forEach(([x, y], i) => (i ? s.lineTo(x * k, y * k) : s.moveTo(x * k, y * k))); return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).rotateY(Math.PI); };
+  const mat = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, toneMapped: false }); const ink = mat(0x10141b); const fill = mat(color); const floor = new THREE.Group(); const under = new THREE.Mesh(flat(1.24), ink); const top = new THREE.Mesh(flat(1), fill); top.position.y = 0.012; top.renderOrder = 2; under.renderOrder = 1; floor.add(under, top);
+  const over = new THREE.Group(); const solid = new THREE.MeshBasicMaterial({ color, toneMapped: false }); const dark = new THREE.MeshBasicMaterial({ color: 0x10141b, side: THREE.BackSide, toneMapped: false }); const cone = new THREE.ConeGeometry(0.2, 0.36, 4).rotateX(Math.PI); over.add(new THREE.Mesh(cone, solid)); const o = new THREE.Mesh(cone, dark); o.scale.setScalar(1.28); over.add(o);
+  const group = new THREE.Group(); group.add(floor, over); let k = 0; let ang = 0; let first = true;
+  /** to: { x, z, y } or null when there is nothing to show. arrow: false hides only the one on the floor */
+  return { group, tint(c) { fill.color.set(c); solid.color.set(c); }, update(dt, t, from, to, arrow, calm) {
+    over.visible = !!to; if (to) { over.position.set(to.x, to.y + (calm ? 0 : 0.12 * Math.sin(t * 3.4)), to.z); over.rotation.y = calm ? 0.6 : t * 1.3; const a = Math.atan2(to.x - from.x, to.z - from.z); if (first) ang = a; first = false; ang += Math.atan2(Math.sin(a - ang), Math.cos(a - ang)) * ease(dt, 7); }
+    k += ((to && arrow ? 1 : 0) - k) * ease(dt, 6); floor.visible = k > 0.02; ink.opacity = 0.75 * k; fill.opacity = k; const d = 1.35 + (calm ? 0 : 0.1 * Math.sin(t * 3.4)); floor.position.set(from.x + Math.sin(ang) * d, 0.05, from.z + Math.cos(ang) * d); floor.rotation.y = ang; } };
+}
+
 // ---------- portals ----------
 const PFS = `uniform vec3 a, b; uniform float t, n; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
 void main(){ vec2 q = (vUv - .5) * 2.; float r = length(q); if (r > 1.) discard; float z = .5 / (r + .12) + t * .9; float an = atan(q.y, q.x) + sin(z) * .5; float w = vn(vec2(cos(an), sin(an)) * 1.8 + z * vec2(2., .7)); float st = floor(w * 4.5 + .4) / 4.; vec3 c = mix(b, a, clamp(st, 0., 1.)); float arm = fract(an * .95493 + z * .55); c = mix(c, vec3(1.), step(.9 - .12 * n, arm) * step(.28, r) * step(r, .9) * .75); c = mix(c, a * 1.25 + .1, step(.86, r)); c = mix(c, vec3(1.), step(.95, r) * .9); c = mix(c, a * .35 + .65, step(r, .3 + .04 * sin(t * 5.))); c = mix(c, vec3(1.), step(r, .2 + .05 * n)); gl_FragColor = vec4(c, 1.); #X }`.replace('#X', '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n');
-/** a standing ring of shards with a moving picture inside. near: 0..1, how close the visitor is */
-export function portal(kind, tint, text) {
+/** a standing ring of shards with a moving picture inside. near: 0..1, how close the visitor is. next: the way the story goes on, with a larger, bright label */
+export function portal(kind, tint, text, next) {
   const group = new THREE.Group(); const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, toneMapped: false, uniforms: { a: { value: new THREE.Color(tint[0]) }, b: { value: new THREE.Color(tint[1]) }, t: { value: 0 }, n: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: PFS });
   const disc = new THREE.Mesh(new THREE.CircleGeometry(1.28, 48), m); disc.scale.y = 1.12; disc.position.y = 1.55; group.add(disc); const r = rng(kind.length * 77 + 5); const N = 26; const g = new THREE.OctahedronGeometry(0.2, 0).scale(0.55, 1.25, 0.4); const sh = new THREE.InstancedMesh(g, toon(tint[0], { emissive: tint[0], emissiveIntensity: 0.35 }), N); sh.castShadow = true; sh.frustumCulled = false; group.add(sh);
-  const bits = Array.from({ length: N }, (_, i) => ({ a: (i / N) * Math.PI * 2, k: r.range(0.6, 1.35), o: r.range(1.3, 1.52), z: r.range(-0.14, 0.14), p: r() * 6, tw: r.range(-0.5, 0.5) })); const l = label(text || ''); l.position.y = 3.55; if (text) group.add(l); const o = new THREE.Object3D(); let near = 0;
+  const bits = Array.from({ length: N }, (_, i) => ({ a: (i / N) * Math.PI * 2, k: r.range(0.6, 1.35), o: r.range(1.3, 1.52), z: r.range(-0.14, 0.14), p: r() * 6, tw: r.range(-0.5, 0.5) })); const l = label((text || '') + (next ? '  ›' : ''), next ? { size: 0.62, back: '#ffb457', color: '#1a0f04' } : { size: 0.5 }); l.position.y = next ? 3.68 : 3.6; if (text) group.add(l); const o = new THREE.Object3D(); let near = 0;
   return { group, near: 0, update(dt, t) { near += (this.near - near) * ease(dt, 5); m.uniforms.t.value += dt * (0.5 + near * 1.6); m.uniforms.n.value = near; bits.forEach((b, i) => { const R = b.o + Math.sin(t * 1.3 + b.p) * 0.05 + near * 0.16; const an = b.a + t * (0.12 + near * 0.35); o.position.set(Math.cos(an) * R, 1.55 + Math.sin(an) * R * 1.12, b.z); o.rotation.set(t * b.tw, 0, an - Math.PI / 2 + b.tw); o.scale.setScalar(b.k); o.updateMatrix(); sh.setMatrixAt(i, o.matrix); }); sh.instanceMatrix.needsUpdate = true; } };
 }
 

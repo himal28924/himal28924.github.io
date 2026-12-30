@@ -12,6 +12,12 @@ main { height: 1200vh; }
 .bar > * { pointer-events: auto; }
 .bar a, .bar button { font: 500 15px/1 Archivo, sans-serif; color: var(--ink); background: none; border: 0; padding: 14px 0; min-height: 44px; text-decoration: underline; text-decoration-color: rgba(243,233,221,.35); text-underline-offset: 5px; cursor: pointer; text-shadow: 0 1px 8px #000; }
 .bar a:hover, .bar button:hover { text-decoration-color: var(--ember); }
+.bar .skip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; font-weight: 620; text-decoration: none; text-shadow: none; color: #1a0f08; background: var(--ink); border-radius: 4px; white-space: nowrap; } .bar .skip:hover { background: #fff; }
+.tools { display: flex; gap: 22px; } .bar button { white-space: nowrap; } .loading .bar > :not(.skip) { visibility: hidden; }
+/* names for the two things to use first, tied to where they are in the picture */
+.pin { position: fixed; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .3s; } .pin.on { opacity: 1; }
+.pin b { position: absolute; left: 0; bottom: 26px; transform: translateX(-50%); padding: 8px 13px; font: 620 15px/1.2 Archivo, sans-serif; white-space: nowrap; color: #1a0a02; background: #ffd9ae; border-radius: 4px; } .pin b::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -7px; border: 7px solid transparent; border-top-color: #ffd9ae; border-bottom: 0; }
+.pin.spot::before { content: ""; position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; border: 3px solid #ffd9ae; border-radius: 50%; animation: ping 1.8s ease-out infinite; } @keyframes ping { from { transform: scale(.45); opacity: 1; } to { transform: scale(1.15); opacity: 0; } }
 
 /* chapters: a thin line on the right, or a list behind one button on narrow screens */
 .rail ol { list-style: none; margin: 0; padding: 0; } .rail li { display: flex; justify-content: flex-end; }
@@ -25,7 +31,7 @@ main { height: 1200vh; }
   .rail:hover li button, .rail li button:focus-visible { color: var(--ink); text-shadow: 0 1px 8px #000, 0 0 3px #000; pointer-events: auto; } .rail li button:hover::after { transform: scale(1.5); }
 }
 @media (max-width: 720px) {
-  .rail { position: relative; } #chap { position: relative; text-decoration: none; } #chap span::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+  #how { display: none; } .bar .skip { padding: 0 12px; } .rail { position: relative; } #chap { position: relative; text-decoration: none; } #chap span::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
   #chap::before, #chap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; background: rgba(243,233,221,.25); } #chap::after { background: var(--ember); transform: scaleX(var(--f, 0)); transform-origin: 0 0; }
   .rail ol { position: absolute; top: 100%; left: 50%; width: max-content; transform: translateX(-50%); padding: 6px 0; background: rgba(12,8,6,.95); border-radius: 6px; display: none; } .rail.open ol { display: block; }
   .rail li button { width: 100%; min-height: 46px; padding: 0 26px; text-align: left; text-decoration: none; text-shadow: none; } .rail [aria-current] { color: var(--ember) !important; }
@@ -49,11 +55,12 @@ main { height: 1200vh; }
 .status { min-height: 1.5em; color: #ffc48f; font-weight: 560; }
 .after { display: none; } .fixed .after { display: block; } .fixed button.after { display: inline-block; } .fixed .before { display: none; }
 
-.mem h2 { margin-bottom: 10px; } #cap-yard h2 { max-width: 12.5em; } .mem .after { font-size: 1.16em; font-weight: 600; color: #ffd9ae; } .cap .act.first { margin-left: 0; } #state-play:empty { display: none; }
+.mem h2 { margin-bottom: 10px; } #cap-yard h2 { max-width: 12.5em; } .mem p.after { font-size: 1.16em; font-weight: 600; color: #ffd9ae; } .cap .act.first { margin-left: 0; } #state-play:empty { display: none; }
 #cap-laptop.fixed .before:not(button), #cap-yard.fixed .before:not(button), #cap-phone.fixed .before:not(button) { display: block; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .load { pointer-events: none; position: fixed; inset: 0; display: grid; place-items: center; background: var(--dark); color: var(--dim); z-index: 4; opacity: 0; visibility: hidden; transition: opacity .9s, visibility 0s .9s; }
-.loading .load { opacity: 1; visibility: visible; } .loading .cap { opacity: 0; } .loading.warm .cap { opacity: .01; visibility: visible; transition: none; }
+.load a { color: var(--ink); pointer-events: auto; text-underline-offset: 4px; text-decoration-color: var(--ember); display: inline-block; padding: 10px 0; } .load p { margin: 0; } .load-in { width: min(340px, calc(100vw - 48px)); } #load-text { color: var(--ink); font-size: 19px; } .load-bar { height: 4px; margin: 14px 0 12px; background: rgba(243,233,221,.16); border-radius: 2px; overflow: hidden; } .load-bar::before { content: ""; display: block; height: 100%; background: var(--ember); transform: scaleX(var(--k, 0)); transform-origin: 0 0; transition: transform .35s ease-out; }
+.loading .load { opacity: 1; visibility: visible; } .loading .cap { opacity: 0; } .warm .cap:not(.on) { opacity: .01; visibility: visible; transition: none; }
 .fallback { position: fixed; inset: 0; z-index: 9; background: var(--dark); display: grid; align-content: center; justify-items: start; padding: 8vw; font-size: 22px; } .fallback[hidden] { display: none; } .fallback p { max-width: 34ch; margin: 0 0 16px; } .fallback a { color: var(--ember); }
 
 @media (max-width: 720px) {
@@ -65,4 +72,4 @@ main { height: 1200vh; }
 @media (max-width: 400px) { .cap .ghost { margin-left: 4px; } .act { padding: 0 14px; } }
 @media (max-height: 520px) and (min-width: 721px) { .rail { top: 56%; } .rail li button { min-height: 40px !important; } }
 @media (max-height: 520px) { .act { min-height: 44px; font-size: 15px; padding: 0 14px; } .cap { bottom: 14px; } .cap h1, .cap h2 { font-size: 20px; } .cap p { font-size: 14px; margin-bottom: 5px; } }
-@media (prefers-reduced-motion: reduce) { .cap, .act { transition-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { .cap, .act { transition-duration: .01s; } .pin.spot::before { animation: none; } }

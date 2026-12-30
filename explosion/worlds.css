@@ -1,9 +1,9 @@
 /* the walkable worlds: canvas, top row, caption, footer */
 .shell { position: fixed; inset: 0; z-index: 6; visibility: hidden; pointer-events: none; } .shell.on { visibility: visible; }
 .world-on .shell { pointer-events: auto; }
-#world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; outline: 0; } #world.can-grab { cursor: grab; } #world.grabbing { cursor: grabbing; }
+#world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; outline: 0; } #world.can-click { cursor: pointer; } #world.can-grab { cursor: grab; } #world.grabbing { cursor: grabbing; }
 html.world-on, html.flying { overflow: hidden; }
-html.world-on body > :not(.shell):not(.fallback):not(.load):not(script) { visibility: hidden !important; }
+html.world-on body > :not(.shell):not(.fallback):not(.load):not(.guide):not(.wload):not(script) { visibility: hidden !important; }
 .flying .wbar, .flying .wfoot, .flying .say { opacity: 0; } html:not(.world-on) .shell > :not(#world) { visibility: hidden; }
 
 .map ol { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
@@ -11,7 +11,8 @@ html.world-on body > :not(.shell):not(.fallback):not(.load):not(script) { visibi
 .map a small { font-weight: 400; font-size: 12px; opacity: .85; } .map a:hover { opacity: 1; } .map a[aria-current] { opacity: 1; border-color: var(--ember); }
 
 .wbar { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 10px var(--edge) 14px; background: rgba(9,12,17,.8); transition: opacity .3s; }
-.wbar > a, .wbar > button { font: 500 15px/1 Archivo, 'Segoe UI', sans-serif; color: #f3e9dd; background: none; border: 0; padding: 14px 0; min-height: 44px; min-width: 92px; text-decoration: underline; text-decoration-color: rgba(243,233,221,.35); text-underline-offset: 5px; cursor: pointer; } .wbar > button { text-align: right; }
+.wbar .wright { display: flex; gap: 22px; } .wbar .wright button { font: 500 15px/1 Archivo, 'Segoe UI', sans-serif; color: #f3e9dd; background: none; border: 0; padding: 14px 0; min-height: 44px; text-decoration: underline; text-decoration-color: rgba(243,233,221,.35); text-underline-offset: 5px; cursor: pointer; }
+.simple { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 4px; font: 620 15px/1 Archivo, 'Segoe UI', sans-serif; color: #14181f; background: #f3e9dd; text-decoration: none; white-space: nowrap; } .simple:hover { background: #fff; } .wright button { white-space: nowrap; }
 
 .say { position: absolute; left: var(--edge); bottom: 34px; width: min(410px, calc(100vw - 2 * var(--edge))); padding: 22px 24px 20px; background: rgba(9,12,17,.88); color: #f3f1ec; border-radius: 8px; opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .28s, transform .35s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; }
 .say.on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
@@ -26,7 +27,7 @@ html.world-on body > :not(.shell):not(.fallback):not(.load):not(script) { visibi
 .dots { display: flex; padding: 0 6px; background: rgba(9,12,17,.8); border-radius: 24px; } .dots button { width: 30px; height: 44px; border: 0; background: none; cursor: pointer; position: relative; } .dots button::after { content: ""; position: absolute; inset: 17px 10px; border-radius: 50%; background: #67707c; } .dots .seen::after { background: var(--ember); } .dots .on::after { background: #fff; transform: scale(1.4); } .dots button:hover::after { transform: scale(1.4); }
 .whint:empty { display: none; }
 body.via { --ember: #ffb457; } body.magventure { --ember: #2ee6cf; }
-@media (max-width: 860px) { .map a small { display: none; } .map a { padding: 14px 8px; font-size: 14px; } .wbar > a, .wbar > button { min-width: 0; font-size: 14px; } }
+@media (max-width: 860px) { .map a small { display: none; } .map a { padding: 14px 8px; font-size: 14px; } .wbar { gap: 8px; } .wbar .wright { gap: 14px; } .wbar .wright button, .simple { font-size: 14px; } .simple { padding: 0 12px; } }
 @media (max-width: 620px) { .wbar { flex-wrap: wrap; padding: 4px 14px 6px; } .wbar .map { order: 3; width: 100%; } .map ol { justify-content: space-between; } .say { bottom: 90px; padding: 16px 18px; max-height: 46vh; overflow: auto; } .wfoot { bottom: 22px; left: 14px; right: 14px; justify-content: space-between; } }
 @media (max-height: 620px) { .say { padding: 14px 18px; bottom: 16px; } .say h2 { font-size: 20px; } .wfoot { bottom: 16px; } }
 @media (prefers-reduced-motion: reduce) { .say, .wbar, .wfoot { transition-duration: .01s; } }
@@ -35,3 +36,22 @@ body.via { --ember: #ffb457; } body.magventure { --ember: #2ee6cf; }
 .bar { align-items: flex-start; } .bar .map a { text-decoration: none; padding: 2px 14px 10px; } .bar .map a small { display: block; } @media (max-width: 860px) { .bar .map { display: none; } }
 .links { display: flex; flex-wrap: wrap; gap: 2px 20px; } .links a { padding: 6px 0; font-weight: 600; }
 .bar { padding-bottom: 22px; background: linear-gradient(rgba(7,5,5,.78), rgba(7,5,5,.5) 60%, transparent); }
+
+/* the "How it works" panel, js/guide.js */
+.guide { width: min(560px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: 0; border: 0; border-radius: 10px; overflow: auto; color: #f3f1ec; background: #10141b; font: 400 17px/1.45 Archivo, 'Segoe UI', sans-serif; text-shadow: none; box-shadow: 0 24px 80px rgba(0,0,0,.55); animation: guide-in .32s cubic-bezier(.2,.8,.2,1); }
+.guide::backdrop { background: rgba(6,8,12,.62); }
+.guide-in { padding: 30px 34px 28px; } .guide h2 { margin: 0 0 8px; font-weight: 640; font-stretch: 110%; font-size: clamp(24px, 2.2vw, 30px); line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; } .guide-lead { margin: 0; color: #b9c0c9; text-wrap: pretty; }
+.guide dl { margin: 20px 0 26px; } .guide dl > div { display: grid; grid-template-columns: 11.5em 1fr; gap: 18px; padding: 11px 0; border-top: 1px solid rgba(243,241,236,.13); } .guide dt { font-weight: 620; color: #fff; } .guide dd { margin: 0; color: #cfd4da; }
+.guide-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; } .guide-foot .act { margin: 0; min-width: 132px; } .guide-foot a { display: inline-flex; align-items: center; min-height: 44px; color: #f3f1ec; font-weight: 560; text-decoration-color: var(--ember); text-underline-offset: 5px; }
+@keyframes guide-in { from { opacity: 0; transform: translateY(14px); } }
+@media (max-width: 560px) { .guide-in { padding: 22px 20px; } .guide dl > div { grid-template-columns: 1fr; gap: 2px; } }
+@media (max-height: 700px) { .guide-in { padding: 20px 28px; } .guide dl { margin: 12px 0 16px; } .guide dl > div { padding: 7px 0; } }
+@media (prefers-reduced-motion: reduce) { .guide { animation: none; } }
+
+/* loading a world: over the tunnel, with the real progress */
+.wload { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; visibility: hidden; opacity: 0; transition: opacity .2s, visibility 0s .2s; pointer-events: none; } .wload.on { visibility: visible; opacity: 1; transition-delay: 0s; }
+.wload > div { width: min(340px, calc(100vw - 40px)); padding: 22px 26px 14px; border-radius: 8px; background: rgba(9,12,17,.9); pointer-events: auto; font: 400 17px/1.4 Archivo, 'Segoe UI', sans-serif; color: #f3f1ec; text-shadow: none; } .wload p { margin: 0 0 14px; font-weight: 600; }
+.wline { display: block; height: 4px; border-radius: 2px; background: rgba(243,241,236,.18); overflow: hidden; } .wline i { display: block; height: 100%; background: var(--ember); transform: scaleX(var(--k, .04)); transform-origin: 0 0; transition: transform .25s; }
+.wload a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; font-size: 15px; color: #cfd4da; text-decoration-color: rgba(243,233,221,.4); text-underline-offset: 5px; }
+.say .act.stop, .say .act.stop:hover { background: #c8201f; color: #fff; }
+.say { max-height: calc(100vh - 118px); overflow-y: auto; scrollbar-width: thin; }

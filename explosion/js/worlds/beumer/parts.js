@@ -1,6 +1,6 @@
-// Shared pieces for the hall: belts that follow a path, a bendy cable, parcels, and a small local stage for each station.
+// Shared pieces for the hall: belts that follow a path, a bendy cable, luggage, and a small local stage for each station.
 import * as THREE from 'three';
-import { Batch, box, clamp, picture, toon, v3 } from '../../wkit.js';
+import { Batch, box, clamp, cyl, picture, rbox, ring, toon, v3 } from '../../wkit.js';
 
 export const C = { dark: 0x1c2733, steel: 0x34485d, mid: 0x4f667e, pale: 0x93a8ba, white: 0xe4eaee, amber: 0xffa928, yellow: 0xf6c12c, black: 0x15191f, cream: 0xcdbb95, rust: 0x9a5a35, green: 0x4fe08a, red: 0xff4b3a, blue: 0x4d9ee8 };
 export const bright = (c, k = 1) => new THREE.Color(c).multiplyScalar(k);
@@ -45,13 +45,33 @@ export class Track {
 /** rubber with ribs. Move mat.map.offset.y to make it run */
 export function beltMat() { const t = picture(64, 64, (g, w, h) => { g.fillStyle = '#46525f'; g.fillRect(0, 0, w, h); g.fillStyle = '#5d6b7a'; g.fillRect(0, 0, w, 9); g.fillRect(0, 32, w, 9); g.fillStyle = '#c98f2c'; g.beginPath(); g.moveTo(26, 30); g.lineTo(38, 30); g.lineTo(32, 14); g.fill(); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return toon(0xffffff, { map: t }); }
 
-// ---------- parcels ----------
-export const CARD = [0xd99c5f, 0xc7854a, 0xe6b878, 0xd08f55, 0xe0a868, 0x6f9fce, 0xf0b13a];
-/** a unit parcel. The colour comes from the instance */
-export function parcels(n) {
-  const b = new Batch(); b.add(box(1, 1, 1), { c: 0xf0f0f0 }).add(box(0.18, 1.012, 1.012), { c: 0xb9ab98 }).add(box(0.3, 0.26, 1.016), { p: [0.26, 0.12, 0], c: 0xffffff }).add(box(0.2, 0.03, 1.02), { p: [0.26, 0.16, 0], c: 0x39404a }).add(box(0.2, 0.03, 1.02), { p: [0.26, 0.09, 0], c: 0x39404a });
-  const one = b.build(); const m = new THREE.InstancedMesh(one.geometry, one.material, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; const o = new THREE.Object3D(); const c = new THREE.Color(); o.scale.setScalar(0); o.updateMatrix(); for (let i = 0; i < n; i++) { m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(CARD[i % CARD.length])); }
-  m.put = (i, x, y, z, ry, sx, sy = sx, sz = sx, rx = 0) => { o.position.set(x, y, z); o.rotation.set(rx, ry, 0); o.scale.set(sx, sy, sz); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true; }; m.tint = (i, k) => { m.setColorAt(i, c.set(k)); m.instanceColor.needsUpdate = true; }; return m;
+// ---------- luggage ----------
+export const BAG = [0xe5533d, 0x2fa89a, 0xf0b13a, 0x5b7fd6, 0x9a68c4, 0xf08fa8, 0xe3e7ea, 0x7fa653, 0xc9783f, 0x5a6878];
+const INK = 0x262b33; const TRIM = 0x8f959d; const LIGHT = 0xd8d8d8;
+/** the kinds of luggage in metres, standing on y = 0 with the broad side towards z. Colours here are shades, the colour itself comes from the instance. tag: where the baggage tag hangs */
+const KINDS = {
+  trolley: { h: 0.72, d: 0.3, tag: [0.13, 0.6, 0.17], make(b) { b.add(rbox(0.48, 0.64, 0.28, 0.07, 1), { p: [0, 0.4, 0] }); for (const x of [-0.14, -0.05, 0.05, 0.14]) b.add(box(0.03, 0.5, 0.3), { p: [x, 0.4, 0], c: TRIM }); for (const x of [-1, 1]) { b.add(cyl(0.05, 0.05, 0.05, 8), { p: [x * 0.18, 0.05, 0.08], r: [0, 0, Math.PI / 2], c: INK }).add(cyl(0.05, 0.05, 0.05, 8), { p: [x * 0.18, 0.05, -0.08], r: [0, 0, Math.PI / 2], c: INK }).add(box(0.025, 0.24, 0.025), { p: [x * 0.11, 0.84, -0.09], c: INK }); } b.add(box(0.27, 0.045, 0.05), { p: [0, 0.96, -0.09], c: INK }); } },
+  suitcase: { h: 0.5, d: 0.28, tag: [0.16, 0.4, 0.16], make(b) { b.add(rbox(0.78, 0.5, 0.26, 0.05, 1), { p: [0, 0.25, 0] }); for (const x of [-1, 1]) { b.add(box(0.06, 0.515, 0.275), { p: [x * 0.22, 0.25, 0], c: INK }).add(box(0.09, 0.07, 0.02), { p: [x * 0.22, 0.36, 0.14], c: 0xffffff }).add(box(0.035, 0.09, 0.035), { p: [x * 0.1, 0.53, 0], c: INK }); for (const y of [0.05, 0.45]) b.add(rbox(0.12, 0.12, 0.29, 0.03, 1), { p: [x * 0.35, y, 0], c: TRIM }); } b.add(box(0.24, 0.045, 0.05), { p: [0, 0.585, 0], c: INK }); } },
+  duffel: { h: 0.42, d: 0.42, tag: [0.05, 0.34, 0.22], make(b) { b.add(cyl(0.21, 0.21, 0.8, 12), { p: [0, 0.21, 0], r: [0, 0, Math.PI / 2] }); for (const x of [-1, 1]) b.add(cyl(0.215, 0.215, 0.05, 12), { p: [x * 0.385, 0.21, 0], r: [0, 0, Math.PI / 2], c: TRIM }).add(cyl(0.22, 0.22, 0.05, 12), { p: [x * 0.17, 0.21, 0], r: [0, 0, Math.PI / 2], c: INK }); b.add(box(0.7, 0.02, 0.05), { p: [0, 0.42, 0], c: INK }).add(new THREE.TorusGeometry(0.17, 0.022, 5, 10, Math.PI), { p: [0, 0.37, 0.07], c: INK }); } },
+  backpack: { h: 0.62, d: 0.34, tag: [-0.1, 0.6, 0.15], make(b) { b.add(rbox(0.44, 0.5, 0.24, 0.08, 1), { p: [0, 0.26, 0] }).add(cyl(0.21, 0.21, 0.23, 12), { p: [0, 0.42, 0], r: [Math.PI / 2, 0, 0] }).add(rbox(0.34, 0.25, 0.1, 0.04, 1), { p: [0, 0.18, 0.15], c: LIGHT }).add(box(0.28, 0.02, 0.11), { p: [0, 0.25, 0.152], c: INK }).add(box(0.32, 0.02, 0.02), { p: [0, 0.42, 0.115], c: INK }).add(ring(0.06, 0.018, 5, 10), { p: [0, 0.65, 0], c: INK }); for (const x of [-1, 1]) b.add(box(0.07, 0.42, 0.05), { p: [x * 0.13, 0.32, -0.14], c: INK }); } },
+  flat: { h: 0.28, d: 0.52, tag: [0.16, 0.2, 0.28], make(b) { b.add(rbox(0.78, 0.26, 0.5, 0.06, 1), { p: [0, 0.14, 0] }).add(rbox(0.6, 0.05, 0.34, 0.02, 1), { p: [0, 0.28, 0], c: LIGHT }).add(box(0.8, 0.025, 0.52), { p: [0, 0.16, 0], c: INK }).add(box(0.26, 0.05, 0.05), { p: [0, 0.17, 0.3], c: INK }); for (const x of [-1, 1]) b.add(box(0.05, 0.285, 0.52), { p: [x * 0.25, 0.145, 0], c: TRIM }); } },
+  tray: { h: 0.1, d: 0.84, make(b) { b.add(box(1.02, 0.05, 0.8), { p: [0, 0.03, 0], c: TRIM }); for (const k of [-1, 1]) b.add(box(1.06, 0.15, 0.05), { p: [0, 0.08, k * 0.4] }).add(box(0.05, 0.15, 0.8), { p: [k * 0.51, 0.08, 0] }); } } };
+export const SORTS = ['suitcase', 'trolley', 'flat', 'duffel', 'backpack'];
+/** all luggage in the hall, one instanced mesh per kind. take() a piece while building, seal() once, then put() pieces anywhere */
+export function luggage(scene) {
+  const kinds = {}; const tags = []; const M = new THREE.Matrix4(); const Q = new THREE.Quaternion(); const E = new THREE.Euler(); const P = v3(); const Z = v3(); const c = new THREE.Color(); let tagMesh = null;
+  const one = (geo, mat, n, cast) => { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; };
+  return {
+    take(kind, color) {
+      const K = KINDS[kind]; const list = (kinds[kind] ||= { list: [], mesh: null }); const p = { kind, h: K.h, d: K.d, color, i: list.list.length, t: -1,
+        /** x, y, z is where it stands. s: size, sy: height only, for squashing */
+        put(x, y, z, ry, s = 1, sy = s, rx = 0) { M.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, 0)), Z.set(s, sy, s)); list.mesh.setMatrixAt(p.i, M); list.mesh.instanceMatrix.needsUpdate = true; if (p.t >= 0) { const e = M.elements; const [a, b, d] = K.tag; for (let k = 0; k < 3; k++) e[12 + k] += e[k] * a + e[4 + k] * b + e[8 + k] * d; tagMesh.setMatrixAt(p.t, M); tagMesh.instanceMatrix.needsUpdate = true; } }, hide() { p.put(0, -9, 0, 0, 0); } };
+      if (K.tag) { p.t = tags.length; tags.push(p); } list.list.push(p); return p;
+    },
+    seal() {
+      const tb = new Batch().add(box(0.11, 0.3, 0.012), { p: [0, -0.13, 0], c: 0xffffff }).add(box(0.112, 0.05, 0.014), { p: [0, -0.24, 0], c: 0x2f86d8 }); for (const [y, h] of [[-0.05, 0.02], [-0.085, 0.01], [-0.11, 0.025], [-0.15, 0.012], [-0.18, 0.02]]) tb.add(box(0.075, h, 0.016), { p: [0, y, 0], c: 0x20242a }); const tm = tb.build({ ink: false }); tagMesh = one(tm.geometry, tm.material, tags.length, false);
+      for (const [k, q] of Object.entries(kinds)) { const b = new Batch(); KINDS[k].make(b); const m = b.build({ ink: false }); q.mesh = one(m.geometry, m.material, q.list.length, k !== 'tray'); q.list.forEach((p) => q.mesh.setColorAt(p.i, c.set(p.color))); } for (const q of Object.values(kinds)) q.list.forEach((p) => p.hide());
+    } };
 }
 /** any geometry repeated n times, hidden until put() */
 export function many(geo, mat, n, cast = false) { const m = new THREE.InstancedMesh(geo, mat, n); m.castShadow = cast; m.frustumCulled = false; const o = new THREE.Object3D(); m.put = (i, x, y, z, s = 1, rx = 0, ry = 0, rz = 0, sy = s) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(s, sy, s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.instanceMatrix.needsUpdate = true; }; for (let i = 0; i < n; i++) m.put(i, 0, -9, 0, 0); return m; }
