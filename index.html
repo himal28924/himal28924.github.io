@@ -8,7 +8,7 @@
 (function () {
   try {
     if (/[?&]cv\b/.test(location.search) || location.hash || innerWidth < 900 || !matchMedia('(pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    if (document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) location.replace('explosion/');
+    if (document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })) location.replace('story/');
   } catch (e) { /* stay here */ }
 })();
 </script>
@@ -127,7 +127,7 @@
       <li><a href="#code">Code</a></li>
       <li><a href="#about">About</a></li>
       <li><a href="#contact">Contact</a></li>
-      <li><a href="explosion/">3D story</a></li>
+      <li><a href="story/">3D story</a></li>
     </ul>
   </div>
 </nav>
@@ -140,7 +140,7 @@
       <p class="lead">Secure APIs, web portals, services that talk to hardware, safe deployments, and the tests that prove it all works. I've spent two years doing this in C#/.NET and Azure for medical devices, where a bug can reach a patient. I bring that same care to any product.</p>
       <div class="btns">
         <a class="btn primary" href="#work">See what I've solved</a>
-        <a class="btn ghost story3d" href="explosion/">See my story in 3D</a>
+        <a class="btn ghost story3d" href="story/">See my story in 3D</a>
         <a class="btn ghost" href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a>
         <a class="btn ghost" href="https://github.com/himal28924">GitHub</a>
       </div>

@@ -2,71 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0e13">
 <title>MagVenture · Himal Sharma</title>
-<meta name="description" content="A slow call made fast, updates that remember where they stopped, and a stimulator you can fire. Walk through what Himal Sharma builds at MagVenture.">
-<link rel="canonical" href="https://himal28924.github.io/explosion/magventure/">
+<link rel="canonical" href="https://himal28924.github.io/story/magventure/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://himal28924.github.io/explosion/magventure/">
+<meta property="og:url" content="https://himal28924.github.io/story/magventure/">
 <meta property="og:title" content="MagVenture · Himal Sharma">
 <meta property="og:description" content="A slow call made fast, updates that remember where they stopped, and a stimulator you can fire. Walk through what Himal Sharma builds at MagVenture.">
-<meta property="og:image" content="https://himal28924.github.io/explosion/preview.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23ff7a2e%27/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
-<script>
-// The words are readable before the font is here. The signs in the world wait for it, but not for long.
-window.fontsReady = new Promise(function (done) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap'; l.onerror = done; l.onload = function () { Promise.all([document.fonts.load('600 20px Archivo'), document.fonts.load("600 20px 'JetBrains Mono'")]).then(done, done); }; document.head.append(l); });
-</script>
-<link rel="stylesheet" href="../style.css">
-<link rel="stylesheet" href="../worlds.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-} }
-</script>
-<!-- modules: written by tools/preload.mjs -->
-<link rel="modulepreload" href="../js/shell.js" data-k="3">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" data-k="6">
-<link rel="modulepreload" href="../js/wkit.js" data-k="2">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" data-k="1">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js" data-k="1">
-<link rel="modulepreload" href="../js/hero.js" data-k="2">
-<link rel="modulepreload" href="../js/audio.js" data-k="1">
-<link rel="modulepreload" href="../js/anime.js" data-k="1">
-<link rel="modulepreload" href="../js/flight.js" data-k="1">
-<link rel="modulepreload" href="../js/orbit.js" data-k="1">
-<link rel="modulepreload" href="../js/guide.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/room.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/util.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/device.js" data-k="2">
-<link rel="modulepreload" href="../js/worlds/magventure/signal.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/update.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/windows.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/access.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/clinics.js" data-k="1">
-<link rel="modulepreload" href="../js/worlds/magventure/contact.js" data-k="1">
-<!-- /modules -->
-<noscript><style>.wload { display: none; } .fallback[hidden] { display: grid; }</style></noscript>
+<meta property="og:image" content="https://himal28924.github.io/story/preview.jpg">
+<!-- the site moved from /explosion/ to /story/; links sent out earlier end up here -->
+<script>location.replace('/story/magventure/' + location.search + location.hash);</script>
+<meta http-equiv="refresh" content="1; url=/story/magventure/">
 </head>
-<body class="loading magventure">
-<div class="fallback" id="fallback" hidden>
-  <p>Since October 2024 I have built software for magnetic stimulation devices at MagVenture, from the cloud down to the device. When the answer is not in my own code, I keep digging until I find it.</p>
-  <p>Write to me at <a href="mailto:himal28925@gmail.com">himal28925@gmail.com</a>, or find me on <a href="https://www.linkedin.com/in/himal-sharma/">LinkedIn</a> and <a href="https://github.com/himal28924">GitHub</a>.</p>
-  <p>The 3D version couldn’t load here. <a href="">Try again</a> or <a href="../../?cv">go to my simple portfolio</a>.</p>
-</div>
-<div class="wload on" id="wload"><div><p>Opening MagVenture…</p><span class="wline"><i></i></span><a href="../../?cv">Simple portfolio</a></div></div>
-<script>
-function loadFailed() { if (!document.body.classList.contains('loading')) return; document.getElementById('fallback').hidden = false; document.body.classList.remove('loading'); document.getElementById('wload').classList.remove('on'); }
-(function () { // the bar follows the files as they arrive, then js/shell.js takes over
-  var list = document.querySelectorAll('link[rel=modulepreload]'); var got = 0; var all = 0; var box = document.getElementById('wload'); list.forEach(function (l) { var k = +l.dataset.k || 1; all += k; l.addEventListener('load', function () { got += k; if (document.body.classList.contains('loading')) box.style.setProperty('--k', Math.max(+box.style.getPropertyValue('--k') || 0, 0.04 + 0.6 * got / all)); }); });
-})();
-addEventListener('error', loadFailed); addEventListener('unhandledrejection', loadFailed);
-</script>
-<script type="module">import { start } from '../js/shell.js'; start('magventure');</script>
-</body>
+<body><p>This page has moved to <a href="/story/magventure/">himal28924.github.io/story/magventure/</a>.</p></body>
 </html>

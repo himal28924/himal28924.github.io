@@ -9,10 +9,10 @@ import { Flight } from './flight.js';
 import { Orbit } from './orbit.js';
 import { openGuide, guideSeen } from './guide.js';
 
-const BASE = new URL('../', import.meta.url); // …/explosion/
+const BASE = new URL('../', import.meta.url); // …/story/
 const SIMPLE = new URL('../?cv', BASE).href; // the simple portfolio. Without ?cv the root sends desktop visitors back here
 export const WORLDS = {
-  nepal: { path: '', name: 'Nepal', years: 'Before 2021', title: 'The Frozen Explosion · Himal Sharma', tint: [0xff7a2e, 0x3a1206] },
+  nepal: { path: '', name: 'Nepal', years: 'Before 2021', title: 'My story · Himal Sharma', tint: [0xff7a2e, 0x3a1206] },
   via: { path: 'via/', name: 'VIA University', years: '2021–2024', title: 'VIA University · Himal Sharma', tint: [0x7cc8ff, 0x2c5a86] },
   beumer: { path: 'beumer/', name: 'Beumer', years: '2023', title: 'Beumer internship · Himal Sharma', tint: [0xffb43c, 0x2b3440] },
   magventure: { path: 'magventure/', name: 'MagVenture', years: '2024–now', title: 'MagVenture · Himal Sharma', tint: [0x2ee6cf, 0x0a2b2c] },
