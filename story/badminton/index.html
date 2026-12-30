@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14191c">
+<title>Badminton · Himal Sharma</title>
+<meta name="description" content="A badminton match against a rival, in a sports hall, with a shuttle that flies like a real one. Built by Himal Sharma for his portfolio.">
+<link rel="canonical" href="https://himal28924.github.io/story/badminton/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2711%27 fill=%27%23ff7a2e%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>if (innerWidth < 700 || !matchMedia('(any-pointer: fine)').matches) document.documentElement.classList.add('small');</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<!-- modules: written by tools/preload.mjs -->
+<link rel="modulepreload" href="../js/badminton/main.js" data-k="2">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" data-k="6">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js" data-k="1">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js" data-k="1">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js" data-k="1">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js" data-k="1">
+<link rel="modulepreload" href="../js/badminton/match.js" data-k="1">
+<link rel="modulepreload" href="../js/badminton/flight.js" data-k="1">
+<link rel="modulepreload" href="../js/badminton/hall.js" data-k="2">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" data-k="1">
+<link rel="modulepreload" href="../js/wkit.js" data-k="2">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/geometries/RoundedBoxGeometry.js" data-k="1">
+<link rel="modulepreload" href="../js/badminton/gear.js" data-k="1">
+<link rel="modulepreload" href="../js/badminton/rival.js" data-k="1">
+<link rel="modulepreload" href="../js/hero.js" data-k="2">
+<link rel="modulepreload" href="../js/badminton/sound.js" data-k="1">
+<!-- /modules -->
+</head>
+<body class="loading" data-mode="menu">
+<canvas id="court" tabindex="0" aria-label="Badminton court, seen through your own eyes"></canvas>
+<p id="wait">Opening the hall…</p>
+<div id="fallback" class="card"><h1>This match needs a computer</h1><p>You play it with a mouse and a keyboard, and it needs 3D graphics. My portfolio works everywhere.</p><p><a class="main" href="../../?cv">Go to my portfolio</a></p></div>
+
+<form id="setup"><section id="menu" class="card">
+  <p class="back"><a href="../../?cv">Main portfolio</a><a href="../via/">VIA campus</a></p>
+  <h1>First on court, last to give up</h1>
+  <p>I still play badminton when I can, and I don’t let a shuttle drop without a fight. So I rebuilt the sport properly: a full-size court, and a shuttle that slows down in the air like a real one. Take my racket.</p>
+  <fieldset><legend>Picture quality</legend><div class="opts">
+    <label><input type="radio" name="quality" value="low"><span><b>Low</b><small>Runs on most laptops</small></span></label>
+    <label><input type="radio" name="quality" value="medium" checked><span><b>Medium</b><small>Shadows, sharper</small></span></label>
+    <label><input type="radio" name="quality" value="high"><span><b>High</b><small>Shiny floor. Needs a graphics card</small></span></label>
+  </div></fieldset>
+  <fieldset><legend>Rival</legend><div class="opts">
+    <label><input type="radio" name="level" value="easy" checked><span><b>Easy</b><small>Slower rallies</small></span></label>
+    <label><input type="radio" name="level" value="medium"><span><b>Medium</b><small>Makes you run</small></span></label>
+    <label><input type="radio" name="level" value="hard"><span><b>Hard</b><small>Full speed</small></span></label>
+  </div></fieldset>
+  <fieldset><legend>Play to</legend><div class="opts">
+    <label><input type="radio" name="length" value="5" checked><span><b>5</b><small>About 2 minutes</small></span></label>
+    <label><input type="radio" name="length" value="11"><span><b>11</b></span></label>
+    <label><input type="radio" name="length" value="21"><span><b>21</b><small>A real game</small></span></label>
+  </div></fieldset>
+  <label class="check"><input type="checkbox" name="help" checked><span><b>Help me play.</b> I run to the shuttle for you, and a ring turns gold when it is time to hit.</span></label>
+  <button id="go" class="main" type="submit">Play</button>
+</section></form>
+
+<div id="hud" hidden>
+  <div id="score" data-server="me"><span class="me">You <b id="sme">0</b></span><span class="foe">Rival <b id="sfoe">0</b></span></div>
+  <p id="call" role="status"></p><div id="ring" aria-hidden="true"></div><p id="fast"></p>
+  <div id="tools"><button id="mute" type="button">Sound off</button><button id="stop" type="button">Pause</button></div>
+  <ul id="keys"><li><kbd>Left click</kbd> Deep shot</li><li><kbd>Right click</kbd> Short shot</li><li><kbd>Space</kbd> Smash a high one</li><li><kbd>Mouse</kbd> Look around and aim</li><li><kbd>W A S D</kbd> Run</li></ul>
+  <div id="slow" hidden><p>This is running slowly.</p><button id="lower" type="button">Lower the quality</button><button id="keep" type="button">Keep it</button></div>
+</div>
+<section id="pause" class="card mid" hidden><h2>Paused</h2><p>Left click plays deep, right click plays short, Space smashes when the shuttle is high. The mouse turns your head, and your shot goes to the side you look at. Run with WASD or the arrows. Without a mouse: J deep, K short, and the arrow you hold sets the side.</p><p class="row"><button id="resume" class="main" type="button">Keep playing</button><button id="quit" type="button">Leave the match</button><a href="../../?cv">Main portfolio</a></p></section>
+<section id="end" class="card mid" hidden><h2 id="end-title"></h2><p id="end-text"></p><p class="row"><button id="again" class="main" type="button">Play again</button><button id="change" type="button">Change settings</button><a href="../../?cv">Main portfolio</a><a href="../via/">VIA campus</a></p></section>
+<noscript><style>#wait, #menu { display: none; } #fallback { display: block; }</style></noscript>
+<script>
+function failed() { if (document.body.classList.contains('loading')) document.documentElement.classList.add('small'); }
+addEventListener('error', failed); addEventListener('unhandledrejection', failed);
+</script>
+<script type="module">if (!document.documentElement.classList.contains('small')) import('../js/badminton/main.js').catch((e) => { console.error(e); document.documentElement.classList.add('small'); });</script>
+</body>
+</html>
