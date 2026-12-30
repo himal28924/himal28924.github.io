@@ -51,7 +51,7 @@ export class Post {
     const r = this.r; this.nf.set(cam.near, cam.far); r.setRenderTarget(this.main); r.clear(); r.render(scene, cam);
     smoke.u.tDepth.value = this.main.depthTexture; smoke.u.uRes.value.set(this.smoke.width, this.smoke.height); smoke.u.uNF.value.copy(this.nf); r.setRenderTarget(this.smoke); r.setClearColor(0x000000, 0); r.clear(); if (smoke.u.uA.value > 0.01) r.render(smoke.scene, cam); r.setClearColor(0x000000, 1);
     let u = this.mCombine.uniforms; u.a.value = this.main.texture; u.b.value = this.smoke.texture; this.draw(this.mCombine, this.sharp);
-    const an = this.mFinal.uniforms.an.value; const flat = an > 0.98; // a drawing has no lens blur
+    const an = this.mFinal.uniforms.an.value; const flat = an === 1; // a drawing has no lens blur
     if (!flat) { u = this.mDof.uniforms; u.c.value = this.sharp.texture; u.dep.value = this.main.depthTexture; this.draw(this.mDof, this.raw); u = this.mSoft.uniforms; u.a.value = this.raw.texture; u.px.value.set(1 / this.raw.width, 1 / this.raw.height); this.draw(this.mSoft, this.blur); }
     if (an > 0.003) { u = this.mInk.uniforms; u.dep.value = this.main.depthTexture; u.px.value.set(1 / this.ink.width, 1 / this.ink.height); this.draw(this.mInk, this.ink); }
     u = this.mDown.uniforms; let src = flat ? this.sharp : this.blur; this.mips.forEach((m, i) => { u.a.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.k.value = i ? 0 : 1; this.draw(this.mDown, m); src = m; });
