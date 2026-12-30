@@ -3,7 +3,7 @@
 let NOISE; let IR; let nb;
 function prep() { if (IR) return; NOISE = Float32Array.from({ length: 48000 * 4 }, () => Math.random() * 2 - 1); IR = [0, 1].map((c) => { const len = 48000 * 2.6 | 0; const d = new Float32Array(len); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len; lp += (NOISE[(i + c * 60000) % NOISE.length] - lp) * (0.55 - 0.45 * t); const q = 1 - t; d[i] = lp * q * q * q; } return d; }); }
 setTimeout(() => (window.requestIdleCallback || setTimeout)(prep), 1500);
-let ctx, master, verb, dry, hum, buzz, muted = false;
+let ctx, master, verb, dry, buzz, muted = false;
 const last = {};
 let woke = false;
 export function start() { if (!ctx) build(); if (!ctx) return; woke = true; if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); }
@@ -16,10 +16,6 @@ function build() {
   const len = IR[0].length; const ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) ir.copyToChannel(IR[c], c);
   verb = ctx.createConvolver(); verb.buffer = ir; const wet = ctx.createGain(); wet.gain.value = 0.55; verb.connect(wet).connect(master);
-  // the frozen moment: a low, slowly beating hum
-  hum = ctx.createGain(); hum.gain.value = 0; hum.connect(master);
-  for (const [f, g] of [[41.2, 0.5], [41.7, 0.5], [61.8, 0.18], [82.9, 0.12]]) { const o = ctx.createOscillator(); o.frequency.value = f; const gn = ctx.createGain(); gn.gain.value = g; o.connect(gn).connect(hum); o.start(); }
-  const air = noiseSrc(4, true); const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 320; f.Q.value = 0.6; const ag = ctx.createGain(); ag.gain.value = 0.05; air.connect(f).connect(ag).connect(hum); air.start();
   // mains buzz near the power supply
   buzz = ctx.createGain(); buzz.gain.value = 0; const bf = ctx.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.value = 900; bf.connect(buzz).connect(dry);
   for (const fr of [50, 100.3, 150]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; const g = ctx.createGain(); g.gain.value = 0.3; o.connect(g).connect(bf); o.start(); }
@@ -48,10 +44,9 @@ export function boom() {
   burst(1.3, 0.09, 'highpass', 5000, 900); burst(1.2, 1.5, 'lowpass', 6500, 90, 0.4); burst(0.5, 0.5, 'bandpass', 1800, 300, 0.6);
   for (let i = 0; i < 16; i++) hit(['metal', 'glass', 'tiny', 'metal', 'heavy'][i % 5], 0.5, 0.15 + Math.random() * 0.7, 0.04 + Math.random() * 0.5);
 }
-/** time stops: everything is sucked down into the hum */
-export function freeze() { if (!ctx) return; const o = ctx.createOscillator(); const t = env(o, 0.5, 0.02, 1.6, [dry, verb]); o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(34, t + 1.3); ramp(hum, 0.34, 1.4); }
-export function rewind() { if (!ctx) return; burst(0.5, 1.7, 'bandpass', 200, 4200, 1.2); ramp(hum, 0, 1.2); }
-const ramp = (n, v, d) => { if (!n) return; const t = ctx.currentTime; n.gain.cancelScheduledValues(t); n.gain.setValueAtTime(n.gain.value, t); n.gain.linearRampToValueAtTime(v, t + d); };
+/** time stops: everything is sucked down into silence */
+export function freeze() { if (!ctx) return; const o = ctx.createOscillator(); const t = env(o, 0.5, 0.02, 1.6, [dry, verb]); o.type = 'sine'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(34, t + 1.3); }
+export function rewind() { if (!ctx) return; burst(0.5, 1.7, 'bandpass', 200, 4200, 1.2); }
 export function nearBuzz(v) { if (buzz) buzz.gain.setTargetAtTime(v * 0.16, ctx.currentTime, 0.05); }
 export function zap(v = 0.4) { if (live()) for (let i = 0; i < 4; i++) burst(v * Math.random(), 0.03 + Math.random() * 0.05, 'highpass', 6000, 2500, 0.7, i * 0.05 * Math.random() * 2); }
 export function click() { if (live()) { burst(0.5, 0.02, 'bandpass', 3200, 2400, 2); modes(900, [[1, 0.5, 0.05], [2.7, 0.3, 0.04]], 0.5); burst(0.3, 0.02, 'bandpass', 1800, 1200, 2, 0.045); } }
@@ -65,7 +60,6 @@ const sweep = (a, b, d, v) => { if (!live()) return; const o = ctx.createOscilla
 export function powerDown() { sweep(170, 28, 1.3, 0.13); } export function powerUp() { sweep(34, 170, 1.2, 0.1); }
 /** the second try: a deep thump and a clean ring, nothing breaks */
 export function shock() { if (!ctx || muted) return; const o = ctx.createOscillator(); const t = env(o, 0.9, 0.004, 1.2, [dry]); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.7); burst(0.6, 0.9, 'lowpass', 3000, 90, 0.4); [261.6, 392, 523.3, 784].forEach((f, i) => { const q = ctx.createOscillator(); q.frequency.value = f; env(q, 0.13, 0.01, 2.6, [dry, verb], 0.03 * i); }); }
-export function calm(v) { ramp(hum, v ? 0.34 : 0, 0.8); }
 // ---------- the memories ----------
 export function paper(v = 0.5) { if (live()) { burst(v * 0.25, 0.09, 'highpass', 2600, 5200, 0.6); burst(v * 0.14, 0.12, 'bandpass', 1500, 3000, 0.8, 0.05); } }
 export function fly() { if (live()) { burst(0.16, 1.1, 'bandpass', 500, 3400, 2.2); [659.3, 830.6, 987.8].forEach((f, i) => { const o = ctx.createOscillator(); o.frequency.value = f; env(o, 0.05, 0.02, 0.5, [verb], i * 0.22); }); } }

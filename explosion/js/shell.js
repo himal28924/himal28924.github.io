@@ -6,6 +6,7 @@ import { himal } from './hero.js';
 import * as snd from './audio.js';
 import { Anime } from './anime.js';
 import { Flight } from './flight.js';
+import { Orbit } from './orbit.js';
 import { openGuide, guideSeen } from './guide.js';
 
 const BASE = new URL('../', import.meta.url); // …/explosion/
@@ -64,7 +65,7 @@ function buildUi() {
 let talk = null; let speaker = null; let saidNow = false; let held = null;
 /** how to get around. Opens by itself in the first world a visitor sees, then from the button at the top */
 function guide() {
-  keys.clear(); openGuide({ name: 'worlds', title: 'How to look around', simple: SIMPLE, start: 'Start walking', items: [['Arrow keys or WASD', 'Walk around. You can also click the floor.'], ['Click things', 'Try everything. It works from wherever you stand, and up close you can drag things too.'], ['Next stop', 'Walks to the next thing to see. The arrow on the floor points there too.'], ['Portals', 'Lead to the next place in the story.'], ['Menu at the top', 'Jumps between the places.']] });
+  keys.clear(); openGuide({ name: 'worlds', title: 'How to look around', simple: SIMPLE, start: 'Start walking', items: [['Arrow keys or WASD', 'Walk around. You can also click the floor.'], ['Drag the background', 'Look at everything from all sides. The right mouse button or the Z and X keys do it too.'], ['Click things', 'Try everything. It works from wherever you stand, and up close you can drag things too.'], ['Next stop', 'Walks to the next thing to see. The arrow on the floor points there too.'], ['Portals', 'Lead to the next place in the story.'], ['Menu at the top', 'Jumps between the places.']] });
 }
 /** what the loading screen shows: k from 0 to 1, or null to hide it */
 function progress(k, name) {
@@ -91,19 +92,21 @@ function status(t) { if (speaker && speaker !== talk) return; if (held !== null)
 // ---------- input ----------
 const keys = new Set(); const ray = new THREE.Raycaster(); const ground = new THREE.Plane(v3(0, 1, 0), 0);
 const input = { x: 0, y: 0, ndc: new THREE.Vector2(), ray: ray.ray, held: false, over: false, keys, vx: 0, vy: 0, pressed: new Set() };
-let grab = null; let downAt = null; let downOn = null; const walkTo = { on: false, p: v3(), clip: false, then: null };
+let orbit = null; const pivot = v3(); let grab = null; let downAt = null; let downOn = null; const walkTo = { on: false, p: v3(), clip: false, then: null };
 const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 const on = () => id && id !== 'nepal' && W && !busy;
 
 function aim(e) { const x = (e.clientX / innerWidth) * 2 - 1; const y = 1 - (e.clientY / innerHeight) * 2; input.vx = x - input.ndc.x; input.vy = y - input.ndc.y; input.ndc.set(x, y); input.x = e.clientX; input.y = e.clientY; input.over = true; ray.setFromCamera(input.ndc, camera); }
 function listen() {
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2 && on() && !grab) { aim(e); downAt = downOn = null; orbit.start(e.clientX, e.clientY); canvas.setPointerCapture(e.pointerId); return; } // the right button always turns the view, also on top of things
     if (e.button || !on()) return; snd.start(); aim(e); input.held = true; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-    downOn = null; if (active && active.down && active.down(input)) { if (talk !== active) { talk = active; say(active.say, active.id); } grab = active; canvas.classList.add('grabbing'); canvas.setPointerCapture(e.pointerId); return; } downOn = pick(); downAt = [e.clientX, e.clientY];
+    downOn = null; if (active && active.down && active.down(input)) { if (talk !== active) { talk = active; say(active.say, active.id); } grab = active; canvas.classList.add('grabbing'); canvas.setPointerCapture(e.pointerId); return; } downOn = pick(); downAt = [e.clientX, e.clientY]; orbit.start(e.clientX, e.clientY); canvas.setPointerCapture(e.pointerId);
   });
-  addEventListener('pointermove', (e) => { if (!on()) return; aim(e); if (grab && grab.move) grab.move(input); });
+  addEventListener('pointermove', (e) => { if (!on()) return; aim(e); if (grab) { if (grab.move) grab.move(input); } else if (orbit.drag(e.clientX, e.clientY)) canvas.classList.add('grabbing'); });
   addEventListener('pointerup', (e) => {
-    if (!on()) return; input.held = false; canvas.classList.remove('grabbing'); if (grab) { const g = grab; grab = null; if (g.up) g.up(input); return; }
+    const turned = orbit.end(); if (turned) downAt = downOn = null; if (!on()) return; input.held = false; canvas.classList.remove('grabbing'); if (grab) { const g = grab; grab = null; if (g.up) g.up(input); return; }
     const click = downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) < 8; if (click && downOn) { aim(e); if (downOn.far) runFar(downOn.far); else walkUp(downOn.to); } else if (click && !active) { aim(e); const hit = v3(); if (ray.ray.intersectPlane(ground, hit) && hit.distanceTo(player.pos) < 40) { walkTo.on = true; walkTo.clip = true; walkTo.then = null; walkTo.p.copy(hit); mark.position.set(hit.x, 0.03, hit.z); markT = 1; } } downAt = downOn = null;
   });
   addEventListener('keydown', (e) => {
@@ -112,7 +115,7 @@ function listen() {
     if (!e.repeat) input.pressed.add(e.code); keys.add(e.code); if (MOVE[e.code] && !(active && active.capture)) { walkTo.on = false; walkTo.then = null; }
     if (e.code === 'KeyN' && !e.repeat) walkNext(); if (e.code === 'KeyE' && !e.repeat && talk && talk.say && talk.say.actions && talk.say.actions[0].run) talk.say.actions[0].run();
   });
-  addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); input.held = false; if (grab) { const g = grab; grab = null; if (g.up) g.up(input); } });
+  addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); orbit.end(); canvas.classList.remove('grabbing'); input.held = false; if (grab) { const g = grab; grab = null; if (g.up) g.up(input); } });
   addEventListener('popstate', () => { const w = whichWorld(); if (w !== id) go(w, { push: false }); });
 }
 function whichWorld() { const p = location.pathname; return ORDER.find((w) => WORLDS[w].path && p.includes('/' + WORLDS[w].path)) || 'nepal'; }
@@ -129,11 +132,11 @@ function pick() {
 /** uses a stop's things while he stands somewhere else, and shows that stop's caption */
 function runFar(s) { const up = talk === s && !!ui.say.childElementCount; talk = s; saidNow = false; held = ''; try { s.far.run(input); } finally { const t = held; held = null; if (!saidNow && !up) say(s.say, s.id); if (t) status(t); } farAt.copy(player.pos); if (!active) player.face = Math.atan2(s.pos[0] - player.pos.x, s.pos[1] - player.pos.z); }
 const farAt = v3();
-function walkUp(s) { if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; }
+function walkUp(s) { if (active) leave(); walkTo.on = true; walkTo.clip = false; walkTo.p.set(s.pos[0], 0, s.pos[1]); walkTo.then = s; walkTo.via = s.around && player.pos.z < s.around[1] ? s : null; if (walkTo.via) walkTo.p.set(s.around[0], 0, s.around[1]); /* round the furniture, not through it */ }
 
 // ---------- walking and the camera ----------
 let active = null; const mark = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.36, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); let markT = 0;
-const cam = { p: v3(), l: v3(), fov: 45, sx: 0, init: false }; const goal = { p: v3(), l: v3(), fov: 45, sx: 0 }; const a = v3(); const move = v3();
+const cam = { p: v3(), l: v3(), fov: 45, sx: 0, init: false }; const goal = { p: v3(), l: v3(), fov: 45, sx: 0 }; const eye = v3(); const a = v3(); const move = v3();
 
 /** where the story goes on from here: the stop after this one, else the first one not seen yet, else the portal */
 /** the way out, once every stop is seen. A way out that is still shut counts from the last stop: walking on opens it */
@@ -144,7 +147,7 @@ const way = kit.wayfinder(0xffffff); way.group.traverse((o) => { if (o.isMesh) o
 let shutWas = false;
 function showWay(dt) { if (shutWas === portals.some((p) => p.next && !p.shut)) drawDots(); // the way out has just opened or closed
   const s = active || busy ? null : upNext(); let to = null; if (s) { const p = s.obj; to = { x: s.pos[0], z: s.pos[1], y: p ? 4.45 * p.group.scale.y + (s.y || 0) : 3.5 }; } way.update(dt, now, player.pos, to, !!to && !walkTo.then && Math.hypot(to.x - player.pos.x, to.z - player.pos.z) > 3 && !(player.airborne && now < 1.1), reduce); }
-function enter(s) { active = talk = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; player.stopWave(); player.feel('happy', 1.1); if (!reduce) { player.squash(3.2); anime.mark('!'); anime.puff([player.pos.x, 0.08, player.pos.z], 5, 0.8); } }
+function enter(s) { orbit.reset(); active = talk = s; s.seen = true; walkTo.on = false; keys.clear(); if (s.enter) s.enter(); say(s.say, s.id); drawDots(); if (s.ry !== undefined) player.face = s.ry; player.stopWave(); player.feel('happy', 1.1); if (!reduce) { player.squash(3.2); anime.mark('!'); anime.puff([player.pos.x, 0.08, player.pos.z], 5, 0.8); } }
 function leave() { if (!active) return; const s = active; active = null; s.left = true; if (grab) { grab = null; } if (s.leave) s.leave(); talk = null; say(null, ''); drawDots(); }
 function drawDots() {
   ui.dots.replaceChildren(...stations.map((s) => { const b = el('button', s === active ? 'on' : s.seen ? 'seen' : ''); b.type = 'button'; b.title = s.name; b.setAttribute('aria-label', s.name); b.addEventListener('click', () => { b.blur(); if (s === active) return; walkUp(s); }); return b; }));
@@ -160,13 +163,13 @@ function collide(p) {
 }
 function walk(dt) {
   move.set(0, 0, 0); const locked = active && active.capture; if (!locked) for (const k of keys) if (MOVE[k]) { move.x += MOVE[k][0]; move.z += MOVE[k][1]; }
-  let speed = 5.2; if (move.lengthSq() > 0) { move.normalize(); if (W.camera && W.camera.yaw) move.applyAxisAngle(kit.UP, W.camera.yaw); } else if (walkTo.on && !locked) { move.copy(walkTo.p).sub(player.pos).setY(0); const d = move.length(); speed = walkTo.then ? clamp(d * 1.6, 5.2, 11) : 5.6; if (d < 0.12 || (walkTo.stuck || 0) > 0.5) { walkTo.on = false; walkTo.stuck = 0; move.set(0, 0, 0); } else { speed = Math.min(speed, d / Math.max(dt, 1e-3)); move.divideScalar(d); } }
+  let speed = 5.2; if (move.lengthSq() > 0) { move.normalize(); move.applyAxisAngle(kit.UP, ((W.camera && W.camera.yaw) || 0) + orbit.yaw); /* up is always away from you */ } else if (walkTo.on && !locked) { move.copy(walkTo.p).sub(player.pos).setY(0); if (walkTo.via && (walkTo.via !== walkTo.then || move.length() < 0.4)) { if (walkTo.via === walkTo.then) walkTo.p.set(walkTo.then.pos[0], 0, walkTo.then.pos[1]); walkTo.via = null; move.copy(walkTo.p).sub(player.pos).setY(0); } const d = move.length(); speed = walkTo.then ? clamp(d * 1.6, 5.2, 11) : 5.6; if (d < 0.12 || (walkTo.stuck || 0) > 0.5) { walkTo.on = false; walkTo.stuck = 0; move.set(0, 0, 0); } else { speed = Math.min(speed, d / Math.max(dt, 1e-3)); move.divideScalar(d); } }
   if (player.airborne && now < 1.1) move.set(0, 0, 0); // still landing
   const moving = move.lengthSq() > 0; const old = a.copy(player.pos); if (moving) { player.face = Math.atan2(move.x, move.z); player.pos.addScaledVector(move, speed * dt); }
   if (!(walkTo.on && !walkTo.clip)) { const ox = old.x; const oz = old.z; collide(player.pos); if (walkTo.on) walkTo.stuck = Math.hypot(player.pos.x - ox, player.pos.z - oz) < speed * dt * 0.25 ? (walkTo.stuck || 0) + dt : 0; }
   player.update(dt, moving ? speed : 0);
   // left alone for a while: he turns to you and waves
-  if (moving || active || walkTo.on) { if (still > 3.2) player.stopWave(); still = 0; } else { const b = still; still += dt; if (b < 3.2 && still >= 3.2) player.face = Math.atan2(cam.p.x - player.pos.x, cam.p.z - player.pos.z); if (Math.floor((b - 3.7) / 9) !== Math.floor((still - 3.7) / 9) && still > 3.7) { player.wave(); if (!reduce) anime.mark('*'); } }
+  if (moving || active || walkTo.on) { if (still > 3.2) player.stopWave(); still = 0; } else { const b = still; still += dt; if (b < 3.2 && still >= 3.2) player.face = Math.atan2(camera.position.x - player.pos.x, camera.position.z - player.pos.z); if (Math.floor((b - 3.7) / 9) !== Math.floor((still - 3.7) / 9) && still > 3.7) { player.wave(); if (!reduce) anime.mark('*'); } }
   // arriving at, and leaving, a stop
   const dist = (s) => Math.hypot(player.pos.x - s.pos[0], player.pos.z - s.pos[1]);
   if (!active && ui.shown === 'intro' && W.spawn && Math.hypot(player.pos.x - W.spawn.pos[0], player.pos.z - W.spawn.pos[1]) > 6) say(null, 'walk');
@@ -174,13 +177,17 @@ function walk(dt) {
   if (active) { if (dist(active) > (active.r || 1.6) + 0.35) leave(); } else for (const s of stations) { const d = dist(s); if (d > (s.r || 1.6) + 0.3) s.left = false; if (walkTo.on && walkTo.then && walkTo.then !== s) continue; if (d < (walkTo.then === s ? 0.3 : s.r || 1.6) && !s.left) { walkTo.then = null; enter(s); break; } if (s.left && walkTo.then === s && d < 0.3) { s.left = false; } }
   for (const p of portals) { const d = dist(p); p.obj.near = clamp((4.5 - d) / 3); if (d < 5) preload(p.to); if (d < 1.0 && !p.shut && !(walkTo.then && walkTo.then !== p)) { go(p.to, { portal: p }); return; } }
 }
+/** turned round, trees and signs can stand right in front of the camera: leave out what is nearer than this, but never the floor */
+function clearView() { const k = orbit.amount; if (k < 1e-3) return 0.1; const p = camera.position; const d = p.distanceTo(eye); const half = THREE.MathUtils.degToRad(cam.fov / 2); const down = Math.asin(clamp((p.y - eye.y) / d, -1, 1)) + half; const floor = down > 0.02 ? (p.y / Math.sin(Math.min(down, 1.57))) * Math.cos(half) : 99; return 0.1 + (Math.max(0.1, Math.min(d * 0.5, floor * 0.85)) - 0.1) * k; }
 function look(dt) {
   const c = W.camera || {}; const off = c.offset || [0, 6.2, 9.5]; const wide = innerWidth > 760;
   if (active && active.view) { goal.p.set(...active.view.p); goal.l.set(...active.view.l); goal.fov = active.view.fov || 42; goal.sx = wide ? active.view.shift ?? 0.3 : 0; if (!wide || innerWidth / innerHeight < 1.2) a.copy(goal.p).sub(goal.l).multiplyScalar(clamp(1.45 / (innerWidth / innerHeight), 1, 2)), goal.p.copy(goal.l).add(a); } else {
     goal.p.set(...off); if (c.yaw) goal.p.applyAxisAngle(kit.UP, c.yaw); goal.p.add(player.pos); goal.l.copy(player.pos).add(a.set(...(c.look || [0, 1.2, -1.5]))); goal.fov = c.fov || 45; goal.sx = 0; if (c.limit) { goal.p.x = clamp(goal.p.x, c.limit[0], c.limit[2]); goal.p.z = clamp(goal.p.z, c.limit[1], c.limit[3]); } }
-  const k = cam.init ? ease(dt, reduce ? 30 : 3.4) : 1; cam.init = true; cam.p.lerp(goal.p, k); cam.l.lerp(goal.l, k); cam.fov += (goal.fov - cam.fov) * k; cam.sx += (goal.sx - cam.sx) * k;
-  camera.position.copy(cam.p); if (!reduce && !flight.on) { a.set(input.ndc.x * 0.16, input.ndc.y * 0.1, 0); camera.lookAt(cam.l); camera.position.add(a.applyQuaternion(camera.quaternion)); } camera.lookAt(cam.l); if (anime.shake > 0.01) { const q = anime.shake * 0.11; camera.position.y += Math.sin(now * 71) * q; camera.position.x += Math.sin(now * 53 + 1) * q; }
-  camera.fov = cam.fov + flight.kick + (reduce ? 0 : player.dash * 5); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); camera.projectionMatrix.elements[8] += -cam.sx; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld();
+  const k = cam.init ? ease(dt, reduce ? 30 : 3.4) : 1; if (cam.init) pivot.lerp(active && active.view ? goal.l : player.pos, k); else { pivot.copy(player.pos); orbit.snap(); } cam.init = true; cam.p.lerp(goal.p, k); cam.l.lerp(goal.l, k); cam.fov += (goal.fov - cam.fov) * k; cam.sx += (goal.sx - cam.sx) * k;
+  if (!busy && !(active && active.capture)) orbit.keys(dt, keys.has('KeyZ'), keys.has('KeyX')); orbit.update(dt); eye.copy(cam.l); camera.position.copy(cam.p); orbit.apply(camera.position, eye, pivot, c.room);
+  for (const [o, axis, side, at] of W.walls || []) o.visible = side * camera.position[axis] < side * at; // seen from behind, a wall steps aside like the front of a doll's house
+  if (!reduce && !flight.on) { a.set(input.ndc.x * 0.16, input.ndc.y * 0.1, 0); camera.lookAt(eye); camera.position.add(a.applyQuaternion(camera.quaternion)); } camera.lookAt(eye); if (anime.shake > 0.01) { const q = anime.shake * 0.11; camera.position.y += Math.sin(now * 71) * q; camera.position.x += Math.sin(now * 53 + 1) * q; }
+  camera.fov = cam.fov + flight.kick + (reduce ? 0 : player.dash * 5); camera.aspect = innerWidth / innerHeight; camera.near = clearView(); camera.updateProjectionMatrix(); camera.projectionMatrix.elements[8] += -cam.sx; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); camera.updateMatrixWorld();
 }
 
 // ---------- loop ----------
@@ -190,7 +197,7 @@ function update(dt) {
   if (anime.stop > 0) { anime.stop -= dt; flight.update(dt); return; } // an impact holds the picture for a moment
   now += dt; if (W) { if (!busy) walk(dt); else player.update(dt, 0); if (!W) return;
     const hold = !busy && !!active && !!active.hover && input.over && !!active.hover(input); canvas.classList.toggle('can-grab', hold); if (hold || busy || !input.over) canvas.classList.remove('can-click'); else if (tick++ % 5 === 0) canvas.classList.toggle('can-click', !!pick());
-    for (const s of stations) if (s.update) { speaker = s; try { s.update(dt, now, s === active, input); } finally { speaker = null; } } if (W.update) W.update(dt, now, input); for (const p of portals) p.obj.update(dt, now); for (const s of stations) if (s.sign) s.sign.update(dt, now, s === active, s.seen); showWay(dt);
+    for (const s of stations) if (s.update) { speaker = s; try { s.update(dt, now, s === active, input); } finally { speaker = null; } } if (W.update) W.update(dt, now, input); for (const p of portals) p.obj.update(dt, now); for (const s of stations) if (s.sign) s.sign.update(dt, now, s === active, s.seen); showWay(dt); for (const s of stations) if (s.sign) { const l = s.sign.group.children[1]; if (l.getWorldPosition(a).distanceTo(camera.position) < 2.6) { l.visible = false; l.userData.close = true; } else if (l.userData.close) { l.userData.close = false; l.visible = true; } } // a name right in front of the camera would cover everything
     markT = Math.max(0, markT - dt * 1.6); mark.visible = markT > 0; mark.material.opacity = markT; mark.scale.setScalar(1.4 - markT * 0.4); anime.update(dt); look(dt); if (W.sun) { const s = W.sun; const f = active && active.focus ? a.set(...active.focus) : player.pos; s.target.position.lerp(f, 0.2); s.position.copy(s.target.position).add(s.userData.off); s.target.updateMatrixWorld(); } }
   input.pressed.clear(); input.vx = input.vy = 0; flight.update(dt);
 }
@@ -212,7 +219,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms)); const breathe
 async function build(w, from) {
   const mod = await preload(w); if (window.fontsReady) await Promise.race([window.fontsReady, pause(500)]); /* signs are drawn with it */ progress(0.72); await breathe(); const sc = new THREE.Scene(); const me = himal(mod.look); const ctx = { THREE, kit, snd, scene: sc, renderer, camera, anime, player: me, input, reduce, status, say: (s, k) => { if (speaker && speaker !== talk) return; saidNow = true; say(s, k); }, go, quality: level, from };
   const world = await mod.create(ctx); sc.add(me.group, mark, way.group); const st = world.stations || []; const po = world.portals || [];
-  for (const s of st) { s.sign = kit.sign(s.name, WORLDS[w].tint[0]); s.sign.group.position.set(s.pos[0], 0, s.pos[1]); sc.add(s.sign.group); }
+  for (const s of st) { s.sign = kit.sign(s.name, WORLDS[w].tint[0], s.tag && s.group ? [s.group.position.x + s.tag[0] - s.pos[0], s.tag[1], s.group.position.z + s.tag[2] - s.pos[1]] : undefined); s.sign.group.position.set(s.pos[0], 0, s.pos[1]); sc.add(s.sign.group); }
   for (const p of po) { p.obj = kit.portal(p.kind || p.to, WORLDS[p.to].tint, p.label, p.next); p.obj.group.position.set(p.pos[0], p.y || 0, p.pos[1]); p.obj.group.rotation.y = p.ry || 0; sc.add(p.obj.group); }
   const sp = world.spawn || { pos: [0, 0], ry: Math.PI }; me.pos.set(sp.pos[0], 0, sp.pos[1]); me.face = me.turn = sp.ry ?? Math.PI; me.update(0, 0);
   progress(0.86); await breathe(); return { world, sc, me, st, po };
@@ -252,8 +259,8 @@ function cover(from, to, o) { const q = v3(); let at = o.at || [0.5, 0.5]; if (o
 let booted = false;
 function boot() {
   if (booted) return; booted = true; buildUi(); renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.autoClear = false; renderer.debug.checkShaderErrors = params.has('debug'); /* asking for errors stalls every new shader */ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160); flight = new Flight(reduce); anime = new Anime(reduce); mark.geometry.userData.shared = mark.material.userData.shared = true; addEventListener('resize', resize); resize(); listen(); requestAnimationFrame(frame);
-  if (params.has('debug')) window.__w = { get id() { return id; }, get W() { return W; }, get active() { return active && active.id; }, get busy() { return busy; }, get player() { return player; }, stations: () => stations, portals: () => portals, camera, renderer, input, stats, flight, anime, cam, get scene() { return scene; }, go, walkNext, get level() { return level; }, set paused(v) { paused = v; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); }, visit(sid) { const s = stations.find((q) => q.id === sid); if (active && active !== s) leave(); player.pos.set(s.pos[0], 0, s.pos[1]); if (active !== s) enter(s); }, act(i = 0) { active.say.actions[i].run(); } };
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 160); flight = new Flight(reduce); anime = new Anime(reduce); orbit = new Orbit(reduce); mark.geometry.userData.shared = mark.material.userData.shared = true; addEventListener('resize', resize); resize(); listen(); requestAnimationFrame(frame);
+  if (params.has('debug')) window.__w = { get id() { return id; }, get W() { return W; }, get active() { return active && active.id; }, get busy() { return busy; }, get player() { return player; }, stations: () => stations, portals: () => portals, camera, renderer, input, stats, flight, anime, cam, orbit, get scene() { return scene; }, go, walkNext, get level() { return level; }, set paused(v) { paused = v; }, step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); }, visit(sid) { const s = stations.find((q) => q.id === sid); if (active && active !== s) leave(); player.pos.set(s.pos[0], 0, s.pos[1]); if (active !== s) enter(s); }, act(i = 0) { active.say.actions[i].run(); } };
 }
 /** gets the canvas and the next world ready early, so the flight starts at once */
 export function warmUp(w) { if (!loading.has(w)) { preload(w); boot(); } }

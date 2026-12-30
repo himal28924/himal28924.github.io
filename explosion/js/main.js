@@ -12,6 +12,7 @@ import { himal } from './hero.js';
 import * as snd from './audio.js';
 import { hostNepal, go, makeMap, warmUp } from './shell.js';
 import { openGuide, guideSeen } from './guide.js';
+import { Orbit } from './orbit.js';
 
 performance.mark('t_main');
 const $ = (id) => document.getElementById(id);
@@ -38,7 +39,7 @@ const post = new Post(renderer, light ? { samples: 2, taps: 20, smoke: 0.34, pla
 const warmed = [post.warm()]; // the graphics driver builds shaders on its own threads, so it gets work while the parts are made here
 const compile = (o, to = scene) => { renderer.setRenderTarget(post.probe); const job = renderer.compileAsync(o, camera, to); renderer.setRenderTarget(null); return job; };
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0b0605, 0.022);
-const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 60); const ROOM = [-11, 0.5, -11, 13, 11, 15]; // the camera stays in here when it is turned
 const C = v3(-1.5, 3.75, 0.35); // centre of the blast
 
 const step = window.loadStep || (() => 0); const nap = () => new Promise((r) => setTimeout(r)); // lets the page draw between two pieces of work
@@ -272,9 +273,13 @@ function release() {
   const b = world.endGrab(); if (b && b.vel.length() > 2.5) snd.hit('cable', clamp(b.vel.length() / 16), 0.3); if (ropeGrab) { ropeGrab.grab = -1; ropeGrab = null; }
 }
 const holding = () => sdHeld || act || world.grab || ropeGrab;
-canvasEl.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.button) return; setPtr(e.clientX, e.clientY); if (press(0.05)) { canvasEl.setPointerCapture(e.pointerId); e.preventDefault(); } });
-addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ptr.over = true; setPtr(e.clientX, e.clientY); });
-addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') release(); }); canvasEl.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') release(); });
+// dragging past the things turns the view all the way round; scrolling on brings it back to the front
+const orbit = new Orbit(reduce); const turnKeys = new Set(); let turnAt = 0; let turned = null; const Z = v3(0, 0, 1); /* the yard is a model lying on its back: its up is z */ const mayTurn = () => state === 'idle' || state === 'frozen'; const startTurn = (e) => { if (!mayTurn()) return; orbit.start(e.clientX, e.clientY); canvasEl.setPointerCapture(e.pointerId); };
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if ((e.code === 'KeyZ' || e.code === 'KeyX') && !e.ctrlKey && !e.metaKey && !e.altKey) turnKeys.add(e.code); }); addEventListener('keyup', (e) => turnKeys.delete(e.code)); addEventListener('blur', () => { turnKeys.clear(); orbit.end(); });
+canvasEl.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; if (e.button === 2 && !holding()) { setPtr(e.clientX, e.clientY); startTurn(e); return; } if (e.button) return; setPtr(e.clientX, e.clientY); if (press(0.05)) { canvasEl.setPointerCapture(e.pointerId); e.preventDefault(); } else startTurn(e); });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ptr.over = true; setPtr(e.clientX, e.clientY); if (orbit.drag(e.clientX, e.clientY)) canvasEl.classList.add('grabbing'); });
+addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') { orbit.end(); release(); } }); canvasEl.addEventListener('pointercancel', (e) => { if (e.pointerType !== 'touch') release(); });
 document.addEventListener('pointerleave', () => { ptr.over = false; }); addEventListener('blur', release);
 // Touch: a vertical swipe always scrolls. A sideways drag, or a short hold, takes hold of the part.
 let tc = null;
@@ -394,6 +399,11 @@ function update(dt) {
   // beside the text: work out the free space, put the object in the middle of it, and step back until it fits
   const ed = clamp(W * 0.034, 18, 52); const textR = ed + (H <= 520 ? Math.min(400, W * 0.48) : Math.min(430, W - 2 * ed)) + 22; const side = W > 720 ? 58 : 14; const room = Math.max(60, (W - side - textR) / 2); if (cur.w && narrow < 1) { const need = (cur.w * H) / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cur.p.distanceTo(cur.l) * room); pull = Math.max(pull, mix(clamp(need, 1, 2.4), 1, narrow)); }
   camera.fov = fov; camera.aspect = asp; camera.near = 0.05; camera.position.copy(cur.l).addScaledVector(_a.copy(cur.p).sub(cur.l), pull); if (camera.position.z > 15) camera.position.z = 15;
+  { if (Math.abs(camT - turnAt) > 0.04 || !mayTurn()) { orbit.reset(); turnAt = camT; } if (mayTurn()) orbit.keys(dt, turnKeys.has('KeyZ'), turnKeys.has('KeyX')); orbit.update(dt);
+    // the memories hang among the debris, so there the thing itself turns; everywhere else the camera goes round
+    const near4 = state === 'frozen' ? MEM.find(([i]) => Math.abs(camT - i) < 0.5) : null; if (turned && (!near4 || turned !== near4[1].obj)) { turned.quaternion.copy(turned.userData.q0); turned = null; }
+    if (near4) { const o = near4[1].obj; if (!turned) { if (orbit.amount > 0.001) { turned = o; o.userData.q0 = o.quaternion.clone(); } } if (turned) { o.quaternion.setFromAxisAngle(_b.set(1, 0, 0), orbit.pitch).multiply(o.userData.q0).multiply(_q.setFromAxisAngle(near4[0] === I.yard ? Z : UP, -orbit.yaw)); if (orbit.amount < 0.001) { o.quaternion.copy(o.userData.q0); turned = null; } } } else { _a.copy(cur.l); orbit.apply(camera.position, _a, _a, ROOM, 0.42 * Math.sin(orbit.yaw) ** 2); /* from the side, look over the monitor */ }
+    const behind = camera.position.z < -3; for (const o of R.back) o.visible = !behind; }
   if (!reduce) { const px = ptr.over && !ptr.touch ? ndc.x : 0; const py = ptr.over && !ptr.touch ? ndc.y : 0; pv.x += (px - pv.x) * Math.min(1, dt * 2.2); pv.y += (py - pv.y) * Math.min(1, dt * 2.2); const amp = mix(0.24, 0.1, nk); _b.set(pv.x * amp + Math.sin(now * 0.23) * 0.05, pv.y * amp * 0.6 + Math.sin(now * 0.31) * 0.035, 0); camera.lookAt(cur.l); camera.position.add(_b.applyQuaternion(camera.quaternion)); camera.position.add(_b.set(Math.sin(now * 71), Math.sin(now * 83 + 1), Math.sin(now * 59 + 2)).multiplyScalar(shake * 0.16)); }
   camera.lookAt(cur.l); if (shake > 0.01) camera.rotateZ(Math.sin(now * 47) * shake * 0.03); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   const sx = (cur.sx / 0.17) * ((textR + W - side) / 2 / W - 0.5) * (1 - narrow); const sy = mix(cur.sy, -0.17 - nk * 0.05, narrow); camera.projectionMatrix.elements[8] += sx * 2; camera.projectionMatrix.elements[9] += sy * 2; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -420,7 +430,7 @@ function frame(t) {
     // and climb back after a passing hiccup, a limited number of times
     quick = raw < 0.0185 ? quick + 1 : Math.max(0, quick - 4); if (quick > 400 && level > 0 && climbs < 4 && state === 'frozen') { setLevel(level - 1); quick = 0; climbs++; } }
 }
-if (params.has('debug')) window.__x = { screenH, THREE, scene, camera, world, ropes, post, sparks, smoke, renderer, stats, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get camT() { return camT; }, R, get scale() { return LEVELS[level]; }, setLevel, I, get doorS() { return doorS; }, get yardS() { return yardS; }, get phoneS() { return phoneS; }, get ready() { return ready; }, get all() { return all; }, KEYS, SCREENS, land, BALLS, heroes, hitBall, strong, depart, sets };
+if (params.has('debug')) window.__x = { orbit, get camT() { return camT; }, get state() { return state; }, screenH, THREE, scene, camera, world, ropes, post, sparks, smoke, renderer, stats, sd, update, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) update(dt); post.render(scene, camera, smoke); }, set paused(v) { paused = v; }, get state() { return state; }, get camT() { return camT; }, R, get scale() { return LEVELS[level]; }, setLevel, I, get doorS() { return doorS; }, get yardS() { return yardS; }, get phoneS() { return phoneS; }, get ready() { return ready; }, get all() { return all; }, KEYS, SCREENS, land, BALLS, heroes, hitBall, strong, depart, sets };
 performance.mark('t_setup'); step(0.8);
 history.scrollRestoration = 'manual'; scrollTo(0, 0); post.use(level);
 
@@ -522,13 +532,13 @@ document.querySelector('.bar').insertBefore(makeMap('nepal'), rail);
 const touchy = matchMedia('(pointer: coarse)').matches;
 const guide = () => openGuide({
   title: 'This is my story, and you can play with it', lead: 'Four places, from a village in Nepal to a device lab in Denmark. You start with a broken PC and a screwdriver.', simple: '../?cv', start: 'Start in Nepal', onStart: () => snd.start(),
-  items: [[touchy ? 'Drag' : 'Click and drag', 'Move the screwdriver, the photo and anything else that looks loose.'], ['Orange button', 'Does the same thing for you at every stop.'], [touchy ? 'Swipe up' : 'Scroll down', 'Flies on to the next memory.'], ['Menu at the top', 'Jumps to another place.']],
+  items: [[touchy ? 'Drag' : 'Click and drag', 'Move the screwdriver, the photo and anything else that looks loose.'], ...(touchy ? [] : [['Drag the background', 'Look at everything from all sides. The right mouse button or the Z and X keys do it too.']]), ['Orange button', 'Does the same thing for you at every stop.'], [touchy ? 'Swipe up' : 'Scroll down', 'Flies on to the next memory.'], ['Menu at the top', 'Jumps to another place.']],
 });
 $('how').addEventListener('click', guide);
 for (const e of ['wheel', 'touchmove']) addEventListener(e, (ev) => { if (document.documentElement.classList.contains('guide-on') && !ev.target.closest('.guide-in')) ev.preventDefault(); }, { passive: false }); // the page stays put behind the guide
 hostNepal({ // asleep while another world runs, awake again when the visitor comes back
-  pause() { paused = true; release(); stopGlide(); snd.calm(false); snd.nearBuzz(0); },
-  resume() { gone = false; if (doorS) { doorS.hold = false; doorS.leave(); } if (state === 'frozen') { scrollTo({ top: 9.35 * screenH(), behavior: 'instant' }); land(); snd.calm(true); } paused = false; prev = performance.now(); },
+  pause() { paused = true; release(); stopGlide(); snd.nearBuzz(0); },
+  resume() { gone = false; if (doorS) { doorS.hold = false; doorS.leave(); } if (state === 'frozen') { scrollTo({ top: 9.35 * screenH(), behavior: 'instant' }); land(); } paused = false; prev = performance.now(); },
 });
 performance.mark('t_compiled'); document.body.classList.remove('loading'); prev = performance.now(); requestAnimationFrame(frame); if (!guideSeen() && (!params.has('debug') || params.has('guide'))) guide();
 build().catch((e) => { console.error(e); fail(); });

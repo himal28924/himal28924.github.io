@@ -13,6 +13,7 @@ export async function create(ctx) { … return world }
 - `sun`: from `kit.lights(scene, …)`. Needed for shadows. `exposure`: number.
 - `bounds: [x0, z0, x1, z1]`; `colliders`: circles `[x, z, r]` and boxes `[x0, z0, x1, z1]`. y is up, 1 unit = 1 m, the figure is about 2 m tall.
 - `spawn: { pos: [x, z], ry }`, `camera: { offset, look, fov, yaw, limit }`. The camera looks towards −z by default.
+- `walls: [[object, axis, side, at]]` (optional): the visitor can turn the view all the way round (`js/orbit.js`: drag the background, right button, Z and X). A wall is hidden while the camera is past `at` on its `side` (1 or -1) of `axis`, so build each side of a room as its own mesh and give everything a proper back. Turned views also leave out what stands right in front of the camera.
 - `intro`: caption shown on arrival. `update(dt, t, input)`, `dispose()`, `after(renderer, camera)`: optional.
 - `stations`: in the order "Next stop" visits them.
 - `portals: [{ to, pos: [x, z], ry, label, next: true }]`. `next` marks the one the story continues through.

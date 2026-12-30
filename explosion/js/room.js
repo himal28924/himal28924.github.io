@@ -68,6 +68,8 @@ export function buildRoom() {
   F(0.2, wh + 0.2, l, wy); F(0.2, wh + 0.2, rr, wy); F(ww + 0.5, 0.2, wx, wy + wh / 2); F(ww + 0.8, 0.22, wx, wy - wh / 2, 0.8); F(0.13, wh, wx, wy, 0.2); F(ww, 0.1, wx, wy + 0.6, 0.18);
   for (let i = 0; i < 7; i++) W.add(M.steel, cyl(0.035, 0.035, wh, 10), { p: [l + 0.32 + i * 0.53, wy, z - 0.06] });
   const wm = W.build(); for (const m of wm.children) if (m.material === wall) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) m.geometry.attributes.uv.setXY(i, (p.getX(i) + 10) / 26, (p.getY(i) + 3) / 15); } still(wm);
+  // the other three sides of the room, for when the view is turned round
+  { const S = new Part('sides'); S.add(wall, box(0.5, 26, 20), { p: [-12.2, 9, 6.2] }); S.add(wall, box(0.5, 26, 20), { p: [14.2, 9, 6.2] }); S.add(wall, box(27, 26, 0.5), { p: [1, 9, 15.8] }); const g = S.build(); for (const m of g.children) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) m.geometry.attributes.uv.setXY(i, (p.getX(i) + p.getZ(i) + 10) / 26, (p.getY(i) + 3) / 15); m.receiveShadow = true; m.castShadow = false; } room.add(g); }
   // the main switch: iron box, conduit, a lever that drops when the PC blows
   const sw = new THREE.Group(); { const B = new Part('switch'); const grey = 0x4c4a44; B.add(M.paint, rbox(0.72, 1.0, 0.3, 0.05, 3), { c: grey }); B.add(M.paint, rbox(0.62, 0.88, 0.05, 0.03, 2), { p: [0, 0, 0.16], c: 0x5a574f }); for (const [x, y] of [[-0.26, 0.38], [0.26, 0.38], [-0.26, -0.38], [0.26, -0.38]]) B.add(M.steelClean, lathe([[0, 0.02], [0.03, 0.016], [0.036, 0]], 14), { p: [x, y, 0.185], r: [PI / 2, 0, 0] });
     B.add(M.steel, cyl(0.055, 0.055, 7, 12), { p: [-0.14, 4, -0.04] }); B.add(M.steel, cyl(0.055, 0.055, 6, 12), { p: [0.12, -3.4, -0.04] }); for (const y of [0.56, -0.56]) B.add(M.steelOld, cyl(0.085, 0.085, 0.12, 6), { p: [y > 0 ? -0.14 : 0.12, y, -0.04] }); for (const y of [1.6, 2.9]) B.add(M.steelOld, rbox(0.3, 0.08, 0.1, 0.02), { p: [-0.14, y, -0.05] }); B.add(M.ferrite, rbox(0.12, 0.5, 0.03, 0.01), { p: [0.19, 0, 0.18] }); sw.add(B.build());
@@ -140,5 +142,5 @@ export function buildRoom() {
   ub.position.set(-1.34, 3.72, 0.1); whole.add(ub); still(whole);
   /** the blown case and keyboard, made after the first picture */
   const blow = [() => { blown.add(frame(true)); still(blown); }, () => { const k = keys(true); k.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); kBlown.add(k); }];
-  return { room, blow, whole, blown, crt, kb, kWhole, kBlown, lever, screen: sm, crtLight, fanBlades: wf, psuPos: new THREE.Vector3(-1.68, 3.72, 0.95) };
+  return { room, back: [wm, sw, sky], blow, whole, blown, crt, kb, kWhole, kBlown, lever, screen: sm, crtLight, fanBlades: wf, psuPos: new THREE.Vector3(-1.68, 3.72, 0.95) };
 }

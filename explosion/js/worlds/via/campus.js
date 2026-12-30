@@ -15,7 +15,7 @@ function sky(scene) {
       vec3 c = mix(lo, mi, smoothstep(.0, .13, h)); c = mix(c, hi, smoothstep(.12, .62, h)); gl_FragColor = vec4(pow(c, vec3(2.2)), 1.);\n#include <colorspace_fragment>\n}` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(130, 24, 14), m); dome.frustumCulled = false; dome.renderOrder = -5; scene.add(dome);
   const r = rng(4); const b = new Batch();
-  for (const [x, y, z, s] of [[-52, 25, -95, 1.4], [-16, 33, -100, 1], [26, 27, -98, 1.5], [60, 35, -90, 1.2], [4, 22, -105, 0.8]]) for (let i = 0; i < 6; i++) { const k = (4.6 - Math.abs(i - 2.5) * 1.1) * s; b.add(ball(1, 12, 8), { p: [x + (i - 2.5) * 4.4 * s, y + k * 0.35 + r() * s, z + r() * 3], s: [k * 1.25, k * 0.8, k], c: 0xffffff }); }
+  for (const [x, y, z, s] of [[-52, 25, -95, 1.4], [-16, 33, -100, 1], [26, 27, -98, 1.5], [60, 35, -90, 1.2], [4, 22, -105, 0.8], [-44, 27, 96, 1.3], [8, 34, 100, 1.1], [50, 28, 94, 1.4], [-98, 30, 8, 1.2], [98, 32, 0, 1.2]]) for (let i = 0; i < 6; i++) { const k = (4.6 - Math.abs(i - 2.5) * 1.1) * s; b.add(ball(1, 12, 8), { p: [x + (i - 2.5) * 4.4 * s, y + k * 0.35 + r() * s, z + r() * 3], s: [k * 1.25, k * 0.8, k], c: 0xffffff }); }
   const clouds = b.build({ cast: false, receive: false, material: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonV.gradientMap, fog: false, emissive: 0xc4d6ea, emissiveIntensity: 0.6 }) }); scene.add(clouds);
   return { dome, m, clouds };
 }
@@ -55,21 +55,25 @@ function university(scene) {
   b.add(box(2.4, 1.95, 0.1), { p: [0, 1.05, z - 0.5], c: 0xfff0c4 }).add(box(0.08, 1.95, 0.16), { p: [0, 1.05, z - 0.45], c: C.dark }).add(box(5.4, 0.22, 2.4), { p: [0, 2.95, z + 0.6], c: C.dark }); for (const s of [-1, 1]) b.add(cyl(0.09, 0.09, 2.9, 8), { p: [s * 2.4, 1.45, z + 1.55], c: C.white }).add(cyl(0.34, 0.26, 0.5, 14), { p: [s * 1.9, 0.25, z + 1.2], c: C.dark }).add(ball(0.42, 12, 8), { p: [s * 1.9, 0.75, z + 1.2], c: 0x5d9a48 });
   for (let i = 0; i < 2; i++) b.add(box(6.4 - i * 0.5, 0.12, 2.6 - i * 0.5), { p: [0, 0.06 + i * 0.12, z + 0.9], c: i ? 0xe8e2d6 : 0xcfc7b9 });
   for (const [x, y, zz, w, h] of [[-14, 9.2, z - 4, 2, 1.1], [-9, 9, z - 3, 1.4, 0.8], [10, 9.4, z - 4, 2.6, 1], [15, 9.2, z - 3, 1.2, 0.8]]) b.add(box(w, h, 1.6), { p: [x, y, zz], c: 0x9aa4ad });
-  scene.add(b.build());
-  const word = panel(9.2, 1, 90, (g, w, h) => { g.fillStyle = '#22303d'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = `640 ${h * 0.6}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('VIA University College', w / 2, h / 2 + 3); }, { lit: true }); word.position.set(0, 9.55, z - 0.36); scene.add(word); return word;
+  const all = new THREE.Group(); scene.add(all); all.add(b.build());
+  const word = panel(9.2, 1, 90, (g, w, h) => { g.fillStyle = '#22303d'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = `640 ${h * 0.6}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('VIA University College', w / 2, h / 2 + 3); }, { lit: true }); word.position.set(0, 9.55, z - 0.36); all.add(word); return all;
 }
 
 function street(scene) {
-  const b = new Batch(); const r = rng(31); const cols = [0xb95a43, 0xe3b04b, 0xe9e2d3, 0xc97b4f, 0x86a7b8, 0xd98f7a, 0xf0ead8, 0xa84f3d];
+  const far = new Batch(); const rows = [new Batch(), new Batch()]; const south = new Batch(); let b = far; let r = rng(31); const cols = [0xb95a43, 0xe3b04b, 0xe9e2d3, 0xc97b4f, 0x86a7b8, 0xd98f7a, 0xf0ead8, 0xa84f3d];
   const house = (x, z, turn, w, h, d, c, snowy) => { const g = new Batch(); g.add(box(w, h, d), { p: [0, h / 2, 0], c }).add(prism(w + 0.5, w * 0.48, d + 0.4), { p: [0, h, 0], c: r.pick([0x8f3f30, 0x4b5560, 0x7a4336]) }).add(box(0.55, 1.3, 0.55), { p: [w * 0.22, h + w * 0.42, -d * 0.2], c: 0x8a4c3c }); if (snowy) g.add(prism(w + 0.3, w * 0.46, d * 0.86), { p: [0, h + 0.14, 0], c: C.snow });
     const n = Math.max(2, Math.round(w / 1.7)); for (let j = 0; j < Math.floor(h / 2.3); j++) for (let i = 0; i < n; i++) { const X = (i - (n - 1) / 2) * (w / n); const Y = 1.35 + j * 2.3; g.add(box(0.86, 1.2, 0.1), { p: [X, Y, d / 2], c: C.white }).add(box(0.68, 1.02, 0.1), { p: [X, Y, d / 2 + 0.03], c: r() < 0.3 ? C.lit : 0x5f8fae }).add(box(0.05, 1.02, 0.03), { p: [X, Y, d / 2 + 0.09], c: C.white }); }
     g.add(box(0.6, 0.8, 0.1), { p: [0, h + w * 0.17, d / 2 + 0.02], c: C.white }).add(box(0.44, 0.62, 0.1), { p: [0, h + w * 0.17, d / 2 + 0.05], c: 0x5f8fae }); g.list.forEach((q) => { q.rotateY(turn); q.translate(x, 0, z); b.list.push(q); }); };
   // two rows of town houses close the campus in on both sides
-  for (let i = 0; i < 8; i++) { const z = 15 - i * 5.4; house(-20.5 - r() * 1.4, z, Math.PI / 2, 5, r.range(4.4, 6.4), 6, cols[i % 8], z > 3); house(20.5 + r() * 1.4, z - 1.5, -Math.PI / 2, 5, r.range(4.4, 6.4), 6, cols[(i * 3 + 2) % 8], z > 4); }
-  for (let i = 0; i < 15; i++) { const x = -56 + i * 8 + r() * 2; if (Math.abs(x) < 17) continue; house(x, -42 - r() * 8, 0, r.range(5, 7.5), r.range(4, 8), 6, r.pick(cols), false); }
-  scene.add(b.build({ cast: false }));
+  for (let i = 0; i < 8; i++) { const z = 15 - i * 5.4; b = rows[0]; house(-20.5 - r() * 1.4, z, Math.PI / 2, 5, r.range(4.4, 6.4), 6, cols[i % 8], z > 3); b = rows[1]; house(20.5 + r() * 1.4, z - 1.5, -Math.PI / 2, 5, r.range(4.4, 6.4), 6, cols[(i * 3 + 2) % 8], z > 4); }
+  b = far; for (let i = 0; i < 15; i++) { const x = -56 + i * 8 + r() * 2; if (Math.abs(x) < 17) continue; house(x, -42 - r() * 8, 0, r.range(5, 7.5), r.range(4, 8), 6, r.pick(cols), false); }
   // the skyline: a church and a few towers, flat and pale
   const f = new Batch(); for (let i = 0; i < 22; i++) f.add(box(r.range(3, 7), r.range(5, 13), 3), { p: [-84 + i * 8 + r() * 3, 4, -78], c: r.pick([0x9fb6c6, 0xa9bfcd, 0x95adbe]) }); f.add(box(5, 20, 4), { p: [-31, 9, -76], c: 0x9cb3c3 }).add(new THREE.ConeGeometry(3.6, 13, 4), { p: [-31, 25, -76], r: [0, Math.PI / 4, 0], c: 0x86a1b3 }).add(box(3, 26, 3), { p: [35, 12, -77], c: 0xa5bccb }); scene.add(f.build({ cast: false, receive: false }));
+  // behind the visitor: the snowy end of the street, firs, and white hills
+  r = rng(77); b = south; for (let i = 0; i < 9; i++) { const x = -32 + i * 8 + r() * 1.5; house(x, 37 + r() * 4 + Math.abs(x) * 0.05, Math.PI, r.range(5, 7), r.range(4.4, 7), 6, cols[(i * 5 + 1) % 8], true); }
+  for (let i = 0; i < 26; i++) { const x = r.range(-34, 34); const z = Math.abs(x) < 5 ? r.range(31, 33) : r.range(28, 33); const k = r.range(0.8, 1.5); south.add(new THREE.CylinderGeometry(0.16, 0.2, 0.8, 6), { p: [x, 0.4 * k, z], s: k, c: 0x7a5b46 }); for (let j = 0; j < 3; j++) south.add(new THREE.ConeGeometry(1.35 - j * 0.34, 1.5, 8), { p: [x, (1.3 + j * 0.95) * k, z], s: k, c: 0x2f7f5f }).add(new THREE.ConeGeometry(0.98 - j * 0.26, 1.02, 8), { p: [x, (1.6 + j * 0.95) * k, z], s: k, c: C.snow }); }
+  south.add(box(260, 0.02, 60), { p: [0, -0.03, 66], c: C.snow }); for (const [x, z, w, h] of [[-60, 92, 44, 12], [-8, 98, 50, 10], [48, 94, 46, 13]]) south.add(ball(1, 24, 8), { p: [x, -2, z], s: [w, h, 12], c: 0xdfeaf2 });
+  const [m, l, rt, s] = [far, ...rows, south].map((q) => q.build({ cast: false })); scene.add(m, l, rt, s); return [l, rt];
 }
 
 function trees(scene, col) {
@@ -124,6 +128,6 @@ function birds(scene) {
 
 export function campus(ctx, colliders) {
   const { scene, reduce } = ctx; const fogW = new THREE.Color(0xdbe9f4); const fogS = new THREE.Color(0xe6efe6); scene.fog = new THREE.Fog(fogW.clone(), 34, 135);
-  const s = sky(scene); ground(scene); university(scene); street(scene); trees(scene, colliders); furniture(scene, colliders); const fall = snowfall(scene, reduce); const wave = flag(scene, reduce); const fly = birds(scene); let w = 1;
-  return { update(dt, t, L, x, z, h) { w += (winter(z) - w) * (1 - Math.exp(-dt * 2)); s.m.uniforms.w.value = w; scene.fog.color.copy(fogS).lerp(fogW, w); L.sun.color.setRGB(1, mix(0.9, 0.95, w), mix(0.72, 0.93, w)); L.hemi.color.setRGB(mix(0.95, 0.8, w), mix(0.98, 0.9, w), 1); s.dome.position.set(x, 0, z); s.clouds.position.x = Math.sin(t * 0.012) * 6; fall.step(dt, h); wave(t); fly(reduce ? t * 0.4 : t); } };
+  const s = sky(scene); ground(scene); const uni = university(scene); const rows = street(scene); trees(scene, colliders); furniture(scene, colliders); const fall = snowfall(scene, reduce); const wave = flag(scene, reduce); const fly = birds(scene); let w = 1;
+  return { walls: [[uni, 'z', -1, -25.8], [rows[0], 'x', -1, -17], [rows[1], 'x', 1, 17]], update(dt, t, L, x, z, h) { w += (winter(z) - w) * (1 - Math.exp(-dt * 2)); s.m.uniforms.w.value = w; scene.fog.color.copy(fogS).lerp(fogW, w); L.sun.color.setRGB(1, mix(0.9, 0.95, w), mix(0.72, 0.93, w)); L.hemi.color.setRGB(mix(0.95, 0.8, w), mix(0.98, 0.9, w), 1); s.dome.position.set(x, 0, z); s.clouds.position.x = Math.sin(t * 0.012) * 6; fall.step(dt, h); wave(t); fly(reduce ? t * 0.4 : t); } };
 }

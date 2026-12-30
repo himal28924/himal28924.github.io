@@ -21,9 +21,9 @@ export async function create(ctx) {
   };
   const stations = [arrival, traders, greenhouse, badminton, search].map(stop);
   return {
-    sun: light.sun, exposure: 1.2, colliders, bounds: [-14.4, -24, 14.4, 18.4], spawn: { pos: [0, 17.4], ry: Math.PI }, stations, portals,
+    sun: light.sun, exposure: 1.2, walls: place.walls, colliders, bounds: [-14.4, -24, 14.4, 18.4], spawn: { pos: [0, 17.4], ry: Math.PI }, stations, portals,
     camera: { offset: [0, 4.3, 9.2], look: [0, 2.1, -4], fov: 46 },
-    intro: { place: 'Horsens, Denmark · Feb 2021 to Aug 2024', title: 'I came here to build things', text: 'I chose VIA because you learn by making things work. Warehouse shifts and a scholarship paid for it. Come and try what came out of it.', how: 'Walk with the arrow keys or WASD, or click where you want to go.' },
+    intro: { place: 'Horsens, Denmark · Feb 2021 to Aug 2024', title: 'I came here to build things', text: 'I chose VIA because you learn by making things work. Warehouse shifts and a scholarship paid for it. Come and try what came out of it.', how: 'Walk with the arrow keys or WASD, or click where you want to go. Drag to look around.' },
     update(dt, t) { portals[1].obj.group.scale.setScalar(0.74); // smaller, so the way on stands out
       place.update(dt, t, light, player.pos.x, player.pos.z, renderer.domElement.height * 1.15); fx.update(dt); },
   };
