@@ -13,18 +13,22 @@ export function hall(ctx) {
   // floor, walls, roof
   shell.add(box(W * 2, 0.2, long), { p: [0, -0.1, mid], c: 0x42546a }).add(box(8.4, 0.02, long), { p: [0, 0.002, mid], c: 0x5a6f88 });
   for (let z = L0 - 2; z > L1; z -= 4) shell.add(box(W * 2, 0.012, 0.035), { p: [0, 0.012, z], c: 0x374759 });
+  const sides = [new Batch(), new Batch()]; const sideLit = [new Batch(), new Batch()]; const roof = new Batch(); const roofLit = new Batch(); const front = new Batch(); // pieces of their own, so each can step aside when the camera is behind it
   for (const s of [-1, 1]) {
-    shell.add(box(0.14, 0.02, long), { p: [s * 4.1, 0.014, mid], c: C.yellow }).add(box(0.3, ROOF, long), { p: [s * (W + 0.15), ROOF / 2, mid], c: 0x2f4562 }).add(box(0.16, 1.3, long), { p: [s * W, 0.65, mid], c: 0x26364a }).add(box(0.2, 0.12, long), { p: [s * W, 1.34, mid], c: C.amber });
+    shell.add(box(0.14, 0.02, long), { p: [s * 4.1, 0.014, mid], c: C.yellow }); const sd = sides[s < 0 ? 0 : 1]; const sl = sideLit[s < 0 ? 0 : 1]; sd.add(box(0.3, ROOF, long), { p: [s * (W + 0.15), ROOF / 2, mid], c: 0x2f4562 }).add(box(0.16, 1.3, long), { p: [s * W, 0.65, mid], c: 0x26364a }).add(box(0.2, 0.12, long), { p: [s * W, 1.34, mid], c: C.amber });
     for (let z = L0 - 3; z > L1; z -= 7.5) { // columns, side windows, bracing
-      shell.add(box(0.46, ROOF, 0.16), { p: [s * 12.5, ROOF / 2, z - 0.2], c: C.steel }).add(box(0.46, ROOF, 0.16), { p: [s * 12.5, ROOF / 2, z + 0.2], c: C.steel }).add(box(0.12, ROOF, 0.42), { p: [s * 12.5, ROOF / 2, z], c: C.mid }).add(box(0.6, 1.1, 0.7), { p: [s * 12.5, 0.55, z], c: C.yellow }).add(box(0.62, 0.2, 0.72), { p: [s * 12.5, 0.45, z], c: C.black }).add(box(0.62, 0.2, 0.72), { p: [s * 12.5, 0.85, z], c: C.black });
-      lit.add(box(0.1, 4.4, 4.6), { p: [s * (W - 0.02), 6.6, z - 3.75], c: s < 0 ? 0xffd79a : 0x9cc4ea }); for (const k of [-1.2, 0, 1.2]) shell.add(box(0.2, 4.5, 0.09), { p: [s * (W - 0.05), 6.6, z - 3.75 + k], c: C.dark }); for (const y of [5.4, 6.9]) shell.add(box(0.2, 0.09, 4.7), { p: [s * (W - 0.05), y, z - 3.75], c: C.dark });
+      sd.add(box(0.46, ROOF, 0.16), { p: [s * 12.5, ROOF / 2, z - 0.2], c: C.steel }).add(box(0.46, ROOF, 0.16), { p: [s * 12.5, ROOF / 2, z + 0.2], c: C.steel }).add(box(0.12, ROOF, 0.42), { p: [s * 12.5, ROOF / 2, z], c: C.mid }).add(box(0.6, 1.1, 0.7), { p: [s * 12.5, 0.55, z], c: C.yellow }).add(box(0.62, 0.2, 0.72), { p: [s * 12.5, 0.45, z], c: C.black }).add(box(0.62, 0.2, 0.72), { p: [s * 12.5, 0.85, z], c: C.black });
+      sl.add(box(0.1, 4.4, 4.6), { p: [s * (W - 0.02), 6.6, z - 3.75], c: s < 0 ? 0xffd79a : 0x9cc4ea }); for (const k of [-1.2, 0, 1.2]) sd.add(box(0.2, 4.5, 0.09), { p: [s * (W - 0.05), 6.6, z - 3.75 + k], c: C.dark }); for (const y of [5.4, 6.9]) sd.add(box(0.2, 0.09, 4.7), { p: [s * (W - 0.05), y, z - 3.75], c: C.dark });
     }
   }
   for (let z = L0 - 3; z > L1; z -= 7.5) { // roof trusses with lamps under them
-    shell.add(box(W * 2, 0.24, 0.2), { p: [0, ROOF - 0.9, z], c: C.mid }).add(box(W * 2, 0.2, 0.2), { p: [0, ROOF + 0.3, z], c: C.mid }); for (let i = -6; i <= 6; i++) shell.add(box(0.09, 1.65, 0.09), { p: [i * 2, ROOF - 0.3, z], r: [0, 0, i % 2 ? 0.95 : -0.95], c: C.steel });
-    for (const x of [-3.3, 3.3]) { shell.add(box(0.03, 2.1, 0.03), { p: [x, ROOF - 1.9, z - 3], c: C.black }).add(cyl(0.1, 0.52, 0.42, 16), { p: [x, 7.4, z - 3], c: C.dark }); lit.add(cyl(0.46, 0.46, 0.05, 16), { p: [x, 7.19, z - 3], c: 0xffe2ad }); }
+    roof.add(box(W * 2, 0.24, 0.2), { p: [0, ROOF - 0.9, z], c: C.mid }).add(box(W * 2, 0.2, 0.2), { p: [0, ROOF + 0.3, z], c: C.mid }); for (let i = -6; i <= 6; i++) roof.add(box(0.09, 1.65, 0.09), { p: [i * 2, ROOF - 0.3, z], r: [0, 0, i % 2 ? 0.95 : -0.95], c: C.steel });
+    for (const x of [-3.3, 3.3]) { roof.add(box(0.03, 2.1, 0.03), { p: [x, ROOF - 1.9, z - 3], c: C.black }).add(cyl(0.1, 0.52, 0.42, 16), { p: [x, 7.4, z - 3], c: C.dark }); roofLit.add(cyl(0.46, 0.46, 0.05, 16), { p: [x, 7.19, z - 3], c: 0xffe2ad }); }
   }
-  shell.add(box(W * 2, 0.2, long), { p: [0, ROOF + 0.6, mid], c: 0x223040 });
+  roof.add(box(W * 2, 0.2, long), { p: [0, ROOF + 0.6, mid], c: 0x223040 });
+  // the wall behind the visitor: two roller gates and a row of windows
+  front.add(box(W * 2, ROOF + 1, 0.4), { p: [0, (ROOF + 1) / 2, L0 + 0.2], c: 0x2f4562 }).add(box(W * 2, 0.12, 0.5), { p: [0, 1.34, L0 + 0.15], c: C.amber }); const frontLit = new Batch();
+  for (const x of [-6.6, 0, 6.6]) { front.add(box(5, 5.2, 0.6), { p: [x, 2.6, L0 + 0.1], c: C.yellow }).add(box(4.5, 4.9, 0.7), { p: [x, 2.45, L0 + 0.1], c: 0x7a8da3 }); for (let i = 0; i < 9; i++) front.add(box(4.5, 0.06, 0.78), { p: [x, 0.5 + i * 0.52, L0 + 0.1], c: C.mid }); frontLit.add(box(4.4, 2.6, 0.1), { p: [x, 7.4, L0 - 0.05], c: 0x9cc4ea }); for (const k of [-1.1, 0, 1.1]) front.add(box(0.1, 2.7, 0.2), { p: [x + k, 7.4, L0 - 0.08], c: C.dark }); front.add(box(4.6, 0.1, 0.2), { p: [x, 7.4, L0 - 0.08], c: C.dark }); }
   // the far wall: tall windows with the light coming in
   shell.add(box(W * 2, ROOF + 1, 0.4), { p: [0, (ROOF + 1) / 2, L1 - 0.3], c: 0x2f4562 }); for (let i = -2; i <= 2; i++) { const x = i * 4.7; lit.add(box(3.5, 7, 0.1), { p: [x, 5.7, L1], c: bright(i % 2 ? 0xffc06a : 0xffd596, 1) }); for (const k of [-0.9, 0, 0.9]) shell.add(box(0.1, 7.1, 0.16), { p: [x + k, 5.7, L1 + 0.05], c: C.dark }); for (const y of [3.7, 5.4, 7.1]) shell.add(box(3.6, 0.1, 0.16), { p: [x, y, L1 + 0.05], c: C.dark }); shell.add(box(3.9, 0.2, 0.4), { p: [x, 2.1, L1 + 0.1], c: C.mid }); }
 
@@ -66,6 +70,7 @@ export function hall(ctx) {
   // frames of the hanging signs
   for (const [w, h, y, z] of [[5.2, 0.92, 6.62, -4.5], [3.7, 1.57, 5.98, -12.5], [4.6, 0.82, 5.6, -23.6]]) { shell.add(box(w + 0.14, h + 0.14, 0.16), { p: [0, y, z], c: C.black }); for (const k of [-1, 1]) shell.add(box(0.05, ROOF - 0.9 - y, 0.05), { p: [k * w * 0.42, (ROOF - 0.9 + y) / 2, z], c: C.black }); } shell.add(rbox(1.3, 0.5, 0.1, 0.03, 1), { p: [-8.1, 2.66, 1.17], c: C.black });
 
+  const skin = (b, l) => { const g = new THREE.Group(); g.add(b.build({ cast: false }), l.build({ material: glowV(), cast: false, receive: false })); scene.add(g); return g; }; const sideWalls = [[skin(sides[0], sideLit[0]), 'x', -1, -W + 0.4], [skin(sides[1], sideLit[1]), 'x', 1, W - 0.4], [skin(front, frontLit), 'z', 1, L0 - 0.4], [skin(roof, roofLit), 'y', 1, 7]];
   const walls = shell.build({ cast: false }); const things = props.build(); const lamps = lit.build({ material: glowV(), cast: false, receive: false }); scene.add(walls, things, lamps);
 
   // warm light: pools on the floor and shafts from the windows
@@ -99,7 +104,7 @@ export function hall(ctx) {
   const loose = [['suitcase', 1.7, -0.6], ['duffel', -1.9, -4.4], ['trolley', -2.6, -9.6], ['backpack', 1.2, -15.6], ['suitcase', 2.6, -21.7], ['flat', -1.7, -28.6]].map(([sort, x, z], i) => ({ b: bags.take(sort, BAG[[0, 1, 5, 2, 3, 4][i]]), x, z, vx: 0, vz: 0, ry: i * 0.7 - 0.3, w: 0 })); const list = [];
   lines.forEach((l) => { for (let i = 0; i < l.n; i++) list.push({ l, b: bag(), tray: l.tray ? bags.take('tray', 0x9fb4c6) : null, s: ((i + R() * 0.3) / l.n) * l.t.total, k: R.range(1.05, 1.25), ry: (l.turn ? 0.5 : -0.5) * Math.PI + R.range(-0.14, 0.14) }); });
   const o = v3(); let run = 0; let horn = -9; let clock = 0;
-  return { walls,
+  return { walls: sideWalls,
     honk() { if (clock - horn < 0.9) return; horn = clock; snd.hit('heavy', 0.9, 1.4); snd.powerUp(); },
     update(dt, t, player) {
       clock = t; run += dt * SPEED; mat.map.offset.y = -run % 1; const since = t - horn; const px = player.pos.x; const pz = player.pos.z;

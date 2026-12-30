@@ -74,9 +74,9 @@ export function label(text, o = {}) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); const k = (o.size || 0.42) / h; s.scale.set(w * k, h * k, 1); s.renderOrder = 8; return s;
 }
 /** the ring on the floor and the floating name that mark a stop */
-export function sign(name, color) {
-  const group = new THREE.Group(); const m = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false }); const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 48).rotateX(-Math.PI / 2), m); r.position.y = 0.03; const l = label(name); l.position.y = 2.75; group.add(r, l); let k = 1;
-  return { group, update(dt, t, active, seen) { k += ((active ? 0 : 1) - k) * ease(dt, 6); r.scale.setScalar(1 + 0.07 * Math.sin(t * 2.4)); m.opacity = k * (seen ? 0.35 : 0.95); l.material.opacity = k; l.position.y = 2.75 + 0.06 * Math.sin(t * 1.7); group.visible = k > 0.02; } };
+export function sign(name, color, at = [0, 2.75, 0]) { // at: where the name floats, from the ring
+  const group = new THREE.Group(); const m = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, toneMapped: false }); const r = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 48).rotateX(-Math.PI / 2), m); r.position.y = 0.03; const l = label(name); l.position.set(...at); group.add(r, l); let k = 1;
+  return { group, update(dt, t, active, seen) { k += ((active ? 0 : 1) - k) * ease(dt, 6); r.scale.setScalar(1 + 0.07 * Math.sin(t * 2.4)); m.opacity = k * (seen ? 0.35 : 0.95); l.material.opacity = k; l.position.y = at[1] + 0.06 * Math.sin(t * 1.7); group.visible = k > 0.02; } };
 }
 
 /** shows the way on: an arrow on the floor in front of him, and a marker bobbing over the place it leads to */
