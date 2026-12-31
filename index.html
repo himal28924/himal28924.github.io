@@ -89,6 +89,9 @@
   .repo h3 { margin: 0 0 2px; font-size: 18px; }
   .repo .lang { font-family: var(--mono); font-size: 12.5px; color: var(--muted); margin: 0 0 8px; }
   .repo p { margin: 0; }
+  .repo.wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: center; }
+  .repo.wide img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .repo.wide .go { margin-top: 12px; font-weight: 600; color: var(--accent); } .repo.wide .note { font-size: 14.5px; color: var(--muted); }
 
   .timeline { list-style: none; margin: 0; padding: 0; }
   .timeline li { display: grid; grid-template-columns: 170px 1fr; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--line); }
@@ -110,7 +113,7 @@
     .hero h1 { font-size: 32px; }
     .case { grid-template-columns: 1fr; padding: 24px; gap: 22px; }
     .case.flip .viz { order: 0; }
-    .principles, .grid { grid-template-columns: 1fr; }
+    .principles, .grid, .repo.wide { grid-template-columns: 1fr; }
     .timeline li { grid-template-columns: 1fr; gap: 2px; }
     .toolbox b { display: block; }
   }
@@ -310,10 +313,20 @@
   </section>
 
   <section id="code">
-    <p class="kicker">Open source</p>
-    <h2>Code you can read</h2>
-    <p class="sub">My work code is closed source. These are public projects from university and my own time.</p>
+    <p class="kicker">Projects</p>
+    <h2>Code you can read, and a game you can play</h2>
+    <p class="sub">My work code is closed source. These are projects from university and my own time.</p>
     <div class="grid">
+      <a class="repo wide" href="https://ludo-night.onrender.com">
+        <img src="ludo-night.jpg" width="1040" height="650" loading="lazy" alt="Ludo Night: a 3D Ludo board with purple mystery boxes and a dice showing six">
+        <div>
+          <h3>Ludo Night</h3>
+          <p class="lang">JavaScript · Node.js · WebSockets · three.js · WebRTC</p>
+          <p>I wanted to play Ludo online with my friends and talk while we play, so I made our own: a 3D board, private rooms by link, voice and text chat, mystery boxes and computer players who trash-talk you. The server rolls the dice and checks every move, so nobody can cheat. The rules and ideas are mine, and I built it with AI tools.</p>
+          <p class="go">Play it in your browser</p>
+          <p class="note">The first load can take about a minute while the free server wakes up.</p>
+        </div>
+      </a>
       <a class="repo" href="https://github.com/SharmaTraders">
         <h3>Sharma Traders · bachelor project</h3>
         <p class="lang">C# · .NET · EF Core · React · PostgreSQL</p>
